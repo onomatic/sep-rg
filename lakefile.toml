@@ -1,0 +1,29 @@
+name = "sep_rg"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["SepRG", "SepRGTest", "SepObs"]
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "sep_alg"
+git = "https://github.com/onomatic/sep-alg"
+rev = "main"
+
+[[require]]
+name = "rg_algebra"
+git = "https://github.com/onomatic/rg-algebra"
+rev = "main"
+
+[[lean_lib]]
+name = "SepRG"
+
+[[lean_lib]]
+name = "SepRGTest"
+
+[[lean_lib]]
+name = "SepObs"
