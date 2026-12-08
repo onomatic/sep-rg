@@ -11,6 +11,7 @@ import SepRGTest.Heap
 import SepRGTest.HeapSL
 import SepRGTest.PartialSL
 import SepRGTest.PrismSL
+import SepRGTest.Cases
 import SepRGTest.ClearZp
 import SepRGTest.Arrays
 import SepRGTest.DataRefCounter

@@ -134,6 +134,16 @@ theorem wp_read {l : LawfulLens σ a} {k : a → Comp C γ}
   exact Comp.FTripleS.read_bind (fun _ hs => get_of_mem_embed_pt hs)
     (Comp.FTripleS.conseq (embed_mono wand_elim) (fun _ => subset_rfl) (h v))
 
+/-- A read, the rest owing a step that may depend on the value read: what it owes at any value
+is owed. -/
+theorem wp_read_flag {l : LawfulLens σ a} {k : a → Comp C γ}
+    {W : a → Assertion (closedResource σ)} {s' : a → Bool} {S : γ → Bool} {q : γ → Set σ}
+    (h : ∀ v, Comp.FTripleS Fm (s' v) r g (embed (W v)) (k v) S q)
+    (hs : ∀ v, s' v = true → s = true) :
+    Comp.FTripleS Fm s r g (embed (⨆ v, (l ↦ₐ v) * ((l ↦ₐ v) -∗ W v)))
+      (Comp.read l.get >>= k) S q :=
+  wp_read fun v => (h v).mono_flag (hs v)
+
 /-- A call of a program with a separation-logic specification, a family of triples over frames:
 its precondition, and the stable wand from its postcondition to the rest's, as the frame. The
 member at that frame must rely on no more than the environment does: for a member relying on
@@ -551,11 +561,15 @@ partial def solve (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withCon
     return ← runTac g (← `(tactic| exact le_top))
   if ← withReducible (isDefEq X Q) then
     return ← runTac g (← `(tactic| exact le_rfl))
-  -- A match on a known constructor, or a structure's field: reduced.
+  -- A match on a known constructor (a case analysis on a value read, say, once the value is
+  -- found), or a structure's field: reduced.
   let field : Bool ← match Q.getAppFn.constName? with
     | some c => pure ((← getProjectionFnInfo? c).any (!·.fromClass))
     | none => pure false
-  if (← isMatcherApp Q) || field then
+  let elim : Bool ← match Q.getAppFn.constName? with
+    | some c => pure (isCasesOnRecursor (← getEnv) c || isRecCore (← getEnv) c)
+    | none => pure false
+  if (← isMatcherApp Q) || field || elim then
     if let [g'] ← runTac g (← `(tactic| try dsimp only)) then
       if (← instantiateMVars (← g'.getType)) != t then return ← solve (fuel - 1) g'
   -- A conditional on the right: decided if its condition is known, each case otherwise.
@@ -832,8 +846,32 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
       let hs ← runTac h (← `(tactic| intro $(mkIdent `hc):ident))
       for h' in hs do out := out ++ (← wpGoal invs (fuel - 1) h')
     return out.toList ++ others
+  -- A `match` on a variable, a value read say: the precondition is the same case analysis
+  -- (`RGVCGen.casesPre`); split on the variable and continue in each case.
+  if let some app ← matchMatcherApp? m then
+    if let some x := app.discrs.find? (·.isFVar) then
+      let W := pt.pre.appArg!
+      if W.getAppFn.isMVar then
+        let saved ← saveState
+        let ok ← (do
+          let some pre ← RGVCGen.casesPre x (← inferType W) | return false
+          unless ← isDefEq W pre do return false
+          -- The flag likewise, where it is still to be found.
+          let s ← instantiateMVars pt.flag
+          if s.getAppFn.isMVar then
+            let some sPre ← RGVCGen.casesPre x (mkConst ``Bool) | return false
+            return ← isDefEq s sPre
+          return true : TacticM Bool)
+        if ok then
+          let mut out := #[]
+          for sg in ← g.cases x.fvarId! do
+            for g' in ← RGVCGen.reduceCases sg.mvarId do
+              out := out ++ (← wpGoal invs (fuel - 1) g')
+          return out.toList
+        saved.restore
   if m.isAppOfArity ``Bind.bind 6 then
-    let m₁ := m.getArg! 4
+    -- `load` is a read, by its definition.
+    let m₁ ← whnfR (m.getArg! 4)
     -- A read of a cell, and the rest at each value it may hold.
     if m₁.isAppOf ``Comp.read then
       if let some l := readLens? m₁.appArg! then
@@ -841,17 +879,26 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
         let aTy := (← whnfR (← inferType l)).appArg!
         let assnTy ← inferType pt.pre.appArg!
         let embedFn := pt.pre.appFn!
-        let (h, rest) ← withLocalDeclD `v aTy fun v => do
+        -- The rest's flag is its own, so that a case analysis on the value can reach it.
+        let (h, s', rest) ← withLocalDeclD `v aTy fun v => do
           let Wv ← mkFreshExprMVar assnTy
+          let sv ← mkFreshExprMVar (mkConst ``Bool)
           let hv ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``Comp.FTripleS
-            #[pt.fam, pt.flag, pt.rely, pt.guar, mkApp embedFn Wv, (mkApp k v).headBeta, pt.steps,
+            #[pt.fam, sv, pt.rely, pt.guar, mkApp embedFn Wv, (mkApp k v).headBeta, pt.steps,
               pt.post])
           let rest ← wpGoal invs (fuel - 1) hv.mvarId!
-          return (← mkLambdaFVars #[v] (← instantiateMVars hv), rest)
+          -- A flag the rest left free is the read's.
+          if let .mvar m ← instantiateMVars sv then
+            unless ← m.isAssigned do m.assign pt.flag
+          return (← mkLambdaFVars #[v] (← instantiateMVars hv),
+            ← mkLambdaFVars #[v] (← instantiateMVars sv), rest)
         let rest ← reopen rest
-        let gs ← runTac g (← `(tactic| refine SepRG.wp_read (l := $(← Term.exprToSyntax l))
-          $(← Term.exprToSyntax h)))
-        return rest ++ gs
+        let gs ← runTac g (← `(tactic| refine SepRG.wp_read_flag (l := $(← Term.exprToSyntax l))
+          (s := $(← Term.exprToSyntax pt.flag)) (s' := $(← Term.exprToSyntax s'))
+          $(← Term.exprToSyntax h) ?_))
+        let mut out := rest
+        for o in gs do out := out ++ (← closeFlagCond o)
+        return out
     -- Reassociate.
     if m₁.isAppOfArity ``Bind.bind 6 || m₁.isAppOfArity ``Pure.pure 4 then
       if let [g'] ← runTac g (← `(tactic| simp only [bind_assoc, pure_bind])) then
@@ -875,6 +922,13 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
       return (← mkLambdaFVars #[res] (← instantiateMVars Wr),
         ← mkLambdaFVars #[res] (← instantiateMVars h), rest)
     let rest ← reopen rest
+    -- The rule needs a result to exist: a specification with no possible result rules out
+    -- running forever.
+    let γ := (← whnfR (← inferType pt.post)).bindingDomain!
+    for ty in [βr, γ] do
+      if (← synthInstance? (← mkAppM ``Nonempty #[ty])).isNone then
+        throwError "rg_vcgen: the result type `{ty}` needs a `Nonempty` instance (add \
+          `deriving Nonempty`), for the rule for bind at{indentExpr m}"
     let q₁ ← withLocalDeclD `b βr fun b => do
       mkLambdaFVars #[b] (mkApp embedFn (mkApp W' b).headBeta)
     let S₁ := Expr.lam `_ βr (← instantiateMVars s₁) .default
@@ -1061,7 +1115,27 @@ closes what `tac` closes. Any other goal is `rg_vcgen`'s relational one. -/
   let invs : List Term :=
     if opt.getNumArgs == 3 then (opt[1].getSepArgs.map (⟨·⟩)).toList else []
   let rest := (← getGoals).drop 1
-  let mut out ← SLWp.run invs g
+  let saved ← saveState
+  let mut out ← try SLWp.run invs g
+    catch e =>
+      -- The relational rules take any triple; if they do not reduce it either, the error is
+      -- this one, not theirs. (Thrown, it would be lost: Lean would try the relational
+      -- elaborator next, and report its failure instead.)
+      saved.restore
+      let relational ← try
+          setGoals [g]
+          RGAlgebra.evalRgVcgen stx
+          pure (some (← getGoals))
+        catch _ => pure none
+      if let some gs := relational then
+        setGoals (gs ++ rest)
+        return
+      saved.restore
+      -- As Lean does for a tactic that fails: the error, and the goal closed by `sorry`.
+      logException e
+      admitGoal g
+      setGoals rest
+      return
   -- The closing tactic, on each condition left.
   if stx[2].getNumArgs == 2 then
     let tac : TSyntax ``Lean.Parser.Tactic.tacticSeq := ⟨stx[2][1]⟩
