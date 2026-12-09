@@ -66,7 +66,7 @@ theorem perm_mono {y x : relResource σ} (h : y.basis.carrier ⊆ x.basis.carrie
 theorem perm_seq (x : relResource σ) : perm C x ⨾ perm C x ≤ perm C x :=
   rgSpec_seq _ _
 
-theorem rspec_mono {y x : relResource σ} (h : PermLe y x) : RG.rspec C y ≤ RG.rspec C x :=
+@[gcongr] theorem rspec_mono {y x : relResource σ} (h : PermLe y x) : RG.rspec C y ≤ RG.rspec C x :=
   spec_mono h.2 (rely_anti h.1) (guar_mono h.1)
 
 /-- Parallel introduction for permissions. -/

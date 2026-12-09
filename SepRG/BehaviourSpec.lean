@@ -144,10 +144,10 @@ theorem galois {c : Set (Trace σ)} {X : Assertion ρ} : c ⊆ γ spec X ↔ X �
   simp only [γ, Set.subset_iInter_iff]
   exact ⟨fun h r hr => h r hr, fun h r hr => h r hr⟩
 
-theorem γ_anti {X Y : Assertion ρ} (h : X ≤ Y) : γ spec Y ⊆ γ spec X :=
+@[gcongr] theorem γ_anti {X Y : Assertion ρ} (h : X ≤ Y) : γ spec Y ⊆ γ spec X :=
   (galois spec).mpr (h.trans ((galois spec).mp le_rfl))
 
-theorem α_anti {c d : Set (Trace σ)} (h : c ⊆ d) : α spec d ≤ α spec c :=
+@[gcongr] theorem α_anti {c d : Set (Trace σ)} (h : c ⊆ d) : α spec d ≤ α spec c :=
   fun _ hr => h.trans hr
 
 variable [partial_monoid ρ] [commutative_partial_semigroup ρ]
@@ -160,7 +160,7 @@ def lib (P : Assertion ρ) (c : Set (Trace σ)) : Set (Trace σ) :=
 theorem le_lib (P : Assertion ρ) (c : Set (Trace σ)) : c ⊆ lib spec P c :=
   (galois spec).mpr wand_elim
 
-theorem lib_mono (P : Assertion ρ) {c d : Set (Trace σ)} (h : c ⊆ d) :
+@[gcongr] theorem lib_mono (P : Assertion ρ) {c d : Set (Trace σ)} (h : c ⊆ d) :
     lib spec P c ⊆ lib spec P d :=
   γ_anti spec (sep_mono_right (bres_iso (α_anti spec h)))
 

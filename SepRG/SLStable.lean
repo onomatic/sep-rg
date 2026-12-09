@@ -39,7 +39,7 @@ theorem mem_states_iff {x : closedResource σ} (hx : x.point ∘ x.point = x.poi
     exact congrFun hx t
   · exact fun h => ⟨s, h⟩
 
-theorem Local.mono (h : Local r A) (hr : r' ⊆ r) : Local r' A :=
+@[gcongr] theorem Local.mono (h : Local r A) (hr : r' ⊆ r) : Local r' A :=
   fun x hx => ⟨(h x hx).1, fun y hy => (h x hx).2 y (hr hy)⟩
 
 /-- A local assertion is stable. -/
@@ -186,7 +186,7 @@ theorem stableFrame_frameRely : StableFrame (frameRely r R) R := fun A hA y hy h
   obtain ⟨r', ⟨hsub, hr'⟩, hy'⟩ := Set.mem_sUnion.mp hy
   exact hr' A (hA.mono (Set.subset_sUnion_of_mem ⟨hsub, hr'⟩)) y hy' hs
 
-theorem frameRely_mono (h : r' ⊆ r) : frameRely r' R ⊆ frameRely r R :=
+@[gcongr] theorem frameRely_mono (h : r' ⊆ r) : frameRely r' R ⊆ frameRely r R :=
   subset_frameRely (frameRely_subset.trans h) stableFrame_frameRely
 
 /-- Every environment keeps `⊤`. -/

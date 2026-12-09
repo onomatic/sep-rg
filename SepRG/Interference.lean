@@ -79,7 +79,7 @@ theorem Merge.step₂ {t₁ t₂ t : Trace σ} (h : Merge t₁ t₂ t) {i : ℕ}
 /-- Parallel composition of sets of traces. -/
 def par (c d : Set (Trace σ)) : Set (Trace σ) := {t | ∃ t₁ ∈ c, ∃ t₂ ∈ d, Merge t₁ t₂ t}
 
-theorem par_mono {c c' d d' : Set (Trace σ)} (hc : c ⊆ c') (hd : d ⊆ d') :
+@[gcongr] theorem par_mono {c c' d d' : Set (Trace σ)} (hc : c ⊆ c') (hd : d ⊆ d') :
     par c d ⊆ par c' d' :=
   fun _ ⟨t₁, h₁, t₂, h₂, hm⟩ => ⟨t₁, hc h₁, t₂, hd h₂, hm⟩
 

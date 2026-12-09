@@ -81,7 +81,7 @@ theorem slRel_frame : slRel P Q ⊆ slRel (P * F) (Q * F) := by
   exact h (F * R) hR
 
 /-- The rule of consequence. -/
-theorem slRel_mono (hP : P' ≤ P) (hQ : Q ≤ Q') : slRel P Q ⊆ slRel P' Q' := by
+@[gcongr] theorem slRel_mono (hP : P' ≤ P) (hQ : Q ≤ Q') : slRel P Q ⊆ slRel P' Q' := by
   intro x h R hR
   exact embed_mono (sep_mono_left hQ) (h R (embed_mono (sep_mono_left hP) hR))
 

@@ -43,7 +43,7 @@ variable (C) in
 /-- The test for an assertion: its embedding as a state predicate. -/
 def assertTest (P : Assertion ρ) : C := τ (embed P : Set α)
 
-theorem assertTest_mono {P Q : Assertion ρ} (h : P ≤ Q) :
+@[gcongr] theorem assertTest_mono {P Q : Assertion ρ} (h : P ≤ Q) :
     assertTest C P ≤ assertTest C Q :=
   test_mono (embed_mono h)
 

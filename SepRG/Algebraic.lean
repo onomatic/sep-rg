@@ -142,7 +142,7 @@ private def dataGoalsLast : TacticM Unit := do
 /-- `grw [← r]`, keeping the proof goals first. -/
 private def grwBack (r : Term) : TacticM Bool :=
   tryTactic do
-    evalTactic (← `(tactic| grw [← $r:term]))
+    evalTactic (← `(tactic| grw +useKAbstract [← $r:term]))
     dataGoalsLast
 
 /-- Move the postcondition test of a goal `X ≤ c ⨾ τ⟦Q⟧` to the front of `c`, rewriting with

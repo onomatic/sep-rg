@@ -178,7 +178,7 @@ instance instIsTransFamMoves [IsTrans a ρ] : SetRel.IsTrans (famMoves l D ρ) :
     fun hk => ((h₂ k).2 hk).trans ((h₁ k).2 hk)⟩⟩
 
 /-- Owning more foci allows more moves. -/
-theorem famMoves_mono [Std.Refl ρ] (h : D₁ ⊆ D₂) : famMoves l D₁ ρ ⊆ famMoves l D₂ ρ := by
+@[gcongr] theorem famMoves_mono [Std.Refl ρ] (h : D₁ ⊆ D₂) : famMoves l D₁ ρ ⊆ famMoves l D₂ ρ := by
   intro x hx k
   refine ⟨fun hk => ?_, fun hk => (hx k).2 fun h' => hk (h h')⟩
   by_cases hD : k ∈ D₁
