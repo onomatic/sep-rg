@@ -28,3 +28,4 @@ import SepRG.SLVCGen
 import SepRG.SLWp
 import SepRG.Memory
 import SepRG.SLAlloc
+import SepRG.CommandTactics

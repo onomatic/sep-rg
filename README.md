@@ -6,7 +6,7 @@ Separation logic for concurrent programs, in Lean 4 with Mathlib: the separation
 
 | Library | What it holds |
 | --- | --- |
-| `SepRG` | Separation logic on programs over lenses: specifications as families of ordinary triples over frames, stable frames and wands, parallel composition by footprints, memory layout and allocation, sharing; separation-logic reasoning for `rg_vcgen`; `grw_in` from `rg-algebra`, rewriting assertions at a pattern |
+| `SepRG` | Separation logic on programs over lenses: specifications as families of ordinary triples over frames, stable frames and wands, parallel composition by footprints, memory layout and allocation, sharing; separation-logic reasoning for `rg_vcgen`; `grw_in` from `rg-algebra`, rewriting assertions at a pattern; the entailment tactics of `sep-alg` (`ac_cancel`, `res_mp`, named factors, `sep_auto`) on commands, through `∥` and `⋒` |
 | `SepObs` | Separating conjunction in the trace model of `rg-algebra` |
 | `SepRGTest` | Examples and regression tests: heaps and arrays, a sieve and a parallel search, programs talking to the outside world, a 6502 loop beside a device |
 
