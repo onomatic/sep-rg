@@ -38,4 +38,11 @@ example (k : S * R ≤ Q) : (P * (P -∗ S)) * R ≤ Q := by
   grw_in (P * _) with wand_elim
   exact k
 
+/-- A named factor, chosen by its name. -/
+example (h : B ≤ S) (k : R * S ≤ Q) : R * B ≤ Q := by
+  sep_name x y
+  grw_in (y ∷ _) => S
+  · exact k
+  · exact h
+
 end GrwInSepTest
