@@ -35,7 +35,9 @@ entailment closes it. Writing `P -∗ᵣ Y` for it:
 * a read: `l ↦ v ∗ (l ↦ v -∗ W)`, the rest's precondition `W` at the value read (`wp_read`); a
   read needs no stability, so its wand is the plain one;
 * a call of a program with a separation-logic specification: `P ∗ (∀ b, Q b -∗ᵣ Y b)`
-  (`wp_call`, `wp_call_fam`);
+  (`wp_call`, `wp_call_fam`). The specification is a hypothesis of the goal, first, as for a
+  program known only by its specification, or a registered lemma; a hypothesis's premises
+  before its frame are asserted in its precondition as pure facts (`fTripleS_pure_imp`);
 * threads with specifications in parallel: `P₁ ∗ P₂ ∗ (∀ b, Q₁ b.1 ∗ Q₂ b.2 -∗ᵣ Y b)`, with the
   rely-guarantee and footprint side conditions of `fTripleS_par_sep` (`wp_par_fam`);
 * a loop: its invariant beside the stable wand from the invariant at the end (`wp_forIn`,
@@ -43,14 +45,19 @@ entailment closes it. Writing `P -∗ᵣ Y` for it:
   bound, at some bound, each iteration that continues landing at a smaller one
   (`wp_while_bound`); for one that need not exit, under partial specifications, no variant, and
   each iteration that continues taking a step (`wp_while_partial`, `PWhileInv`);
-* a conditional: the conditional of the branches' (`wp_ite`, `wp_dite`);
+* a conditional: the conditional of the branches' (`wp_ite`, `wp_dite`); a `match` on a
+  variable, a value read or a call's result, or the recursor it reduces to: the same case
+  analysis of the branches' preconditions (`RGVCGen.casesPre`), the rest's flag at each result
+  being its own so that the analysis reaches it;
 * anything else: `pull` of the exact relational condition, the states from which the rest meets
   the postcondition (`wp_any`), which the entailment turns back, by the adjunction of `embed`
   and `pull`, into a relational condition for `rg_vcgen`.
 
 Values unknown when the precondition is built (what a read returns, a written cell's value, the
 parameters of a callee's specification) are left to the entailment, which finds them by
-matching.
+matching. An assertion on the left defined as an existential, `⨆ c, ⌜c ∈ K⌝ * (p ↦ code c)`
+say, is opened first, so that a value read may be the one it names; and a case analysis on a
+variable, on either side, is split.
 -/
 
 namespace SepRG
@@ -159,6 +166,43 @@ theorem wp_call {ρ : Assertion (closedResource σ) → Set (σ × σ)} {gc : Se
   Comp.FTripleS.of_steps (Comp.FTripleS.conseq subset_rfl
     (fun b => embed_mono (stableWand_elim (r := r) (Q := Q) (Y := Y) b))
     ((h _).mono_rg hr hg)) hs
+
+/-- A specification under a premise, with the premise asserted in its precondition instead: from
+where it fails, nothing is claimed. So a hypothesis `∀ c ∈ K, ∀ R, …` is a family over frames,
+its premise a pure fact `⌜c ∈ K⌝` for the entailment to establish. -/
+theorem fTripleS_pure_imp {φ : Prop} {ρ : Assertion (closedResource σ) → Set (σ × σ)}
+    {gc : Set (σ × σ)} {m : Comp C β} {P : Assertion (closedResource σ)}
+    {Q : β → Assertion (closedResource σ)} {S : β → Bool}
+    (h : φ → ∀ R, Comp.FTripleS Fm s (ρ R) gc (embed (P * R)) m S fun b => embed (Q b * R)) :
+    ∀ R, Comp.FTripleS Fm s (ρ R) gc (embed ((⌜φ⌝ * P) * R)) m S fun b => embed (Q b * R) :=
+  fun R => (Comp.FTripleS.pre_iUnion fun hφ : φ => h hφ R).conseq (fun x hx => by
+      rw [mul_assoc] at hx
+      obtain ⟨hφ, hx⟩ := mem_embed_pureA_sep hx
+      exact Set.mem_iUnion.mpr ⟨hφ, hx⟩) fun _ => subset_rfl
+
+/-- The same for a family's plain triples. -/
+theorem fTriple_pure_imp {φ : Prop} {ρ : Assertion (closedResource σ) → Set (σ × σ)}
+    {gc : Set (σ × σ)} {m : Comp C β} {P : Assertion (closedResource σ)}
+    {Q : β → Assertion (closedResource σ)}
+    (h : φ → ∀ R, Comp.FTriple Fm (ρ R) gc (embed (P * R)) m fun b => embed (Q b * R)) :
+    ∀ R, Comp.FTriple Fm (ρ R) gc (embed ((⌜φ⌝ * P) * R)) m fun b => embed (Q b * R) :=
+  fTripleS_pure_imp (s := true) (S := fun _ => false) h
+
+/-- The same for total triples. -/
+theorem rgTriple_pure_imp {φ : Prop} {ρ : Assertion (closedResource σ) → Set (σ × σ)}
+    {gc : Set (σ × σ)} {m : Comp C β} {P : Assertion (closedResource σ)}
+    {Q : β → Assertion (closedResource σ)}
+    (h : φ → ∀ R, Comp.RGTriple (ρ R) gc (embed (P * R)) m fun b => embed (Q b * R)) :
+    ∀ R, Comp.RGTriple (ρ R) gc (embed ((⌜φ⌝ * P) * R)) m fun b => embed (Q b * R) :=
+  fTriple_pure_imp (Fm := rgtFamily) h
+
+/-- The same for partial triples. -/
+theorem rgpTriple_pure_imp {φ : Prop} {ρ : Assertion (closedResource σ) → Set (σ × σ)}
+    {gc : Set (σ × σ)} {m : Comp C β} {P : Assertion (closedResource σ)}
+    {Q : β → Assertion (closedResource σ)}
+    (h : φ → ∀ R, Comp.RGPTriple (ρ R) gc (embed (P * R)) m fun b => embed (Q b * R)) :
+    ∀ R, Comp.RGPTriple (ρ R) gc (embed ((⌜φ⌝ * P) * R)) m fun b => embed (Q b * R) :=
+  fTriple_pure_imp (Fm := rgpFamily) h
 
 /-- A call, by a family of specifications over what the call does not fix: for some
 parameter, its precondition and the stable wand from its postcondition. -/
@@ -442,7 +486,12 @@ for, and to owe one otherwise; what cannot be closed is a step missing, left as 
 def closeFlagCond (g : MVarId) : TacticM (List MVarId) := g.withContext do
   if ← g.isAssigned then return []
   let some s ← flagCond? (← instantiateMVars (← g.getType)) | return [g]
-  let tac ← `(tactic| first | (simp; done) | (intros; simp_all; done) | decide)
+  -- By cases on a value matched on, `Option.rec false (fun _ => false) b = true` say.
+  let tac ← `(tactic| first
+    | (simp; done)
+    | (intros; simp_all; done)
+    | decide
+    | (intro b; cases b <;> (intros; simp_all; done)))
   let close (g : MVarId) : TacticM Bool := do
     let saved ← saveState
     try
@@ -453,16 +502,16 @@ def closeFlagCond (g : MVarId) : TacticM (List MVarId) := g.withContext do
       saved.restore
       return false
   let s ← instantiateMVars s
-  let free ← match s with
+  -- A free flag, or one free but for the variables of a case it is in: try each value.
+  let free ← match s.getAppFn with
     | .mvar m => do pure !(← m.isAssigned)
     | _ => pure false
   if free then
-    let saved ← saveState
-    s.mvarId!.assign (mkConst ``Bool.false)
-    if ← close g then return []
-    saved.restore
-    s.mvarId!.assign (mkConst ``Bool.true)
-    if ← close g then return []
+    for v in [``Bool.false, ``Bool.true] do
+      let saved ← saveState
+      if ← isDefEq s (mkConst v) then
+        if ← close g then return []
+      saved.restore
     return [g]
   if ← close g then return []
   -- What is left is a step not taken: the condition as simp leaves it.
@@ -534,6 +583,18 @@ partial def closeFrame (g : MVarId) : TacticM (List MVarId) := g.withContext do
   let [hF, hA] := gs | return gs
   return (← closeFrame hF) ++ (← runTac hA (← `(tactic| sl_local)))
 
+/-- The major premise of a recursor or `casesOn` application, `Option.rec a f b` say: what a
+`match` becomes once its matcher is unfolded. -/
+def recMajor? (m : Expr) : MetaM (Option Expr) := do
+  let .const c _ := m.getAppFn | return none
+  let env ← getEnv
+  if let some (.recInfo rv) := env.find? c then
+    return m.getAppArgs[rv.getMajorIdx]?
+  if isCasesOnRecursor env c then
+    let some (.inductInfo iv) := env.find? c.getPrefix | return none
+    return m.getAppArgs[iv.numParams + 1 + iv.numIndices]?
+  return none
+
 /-- Close an entailment `X ≤ Q` between assertions by the two generic moves, residuation
 (`residuate`) and cancellation up to associativity and commutativity (`ac_cancel`, with the
 hint `pt_le_of_eq`: points-to through the same setter cancel, leaving equations of values).
@@ -572,6 +633,23 @@ partial def solve (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withCon
   if (← isMatcherApp Q) || field || elim then
     if let [g'] ← runTac g (← `(tactic| try dsimp only)) then
       if (← instantiateMVars (← g'.getType)) != t then return ← solve (fuel - 1) g'
+  -- A case analysis on a variable, on either side (a result matched on, say): split on it, and
+  -- reduce each case.
+  let discrOf (e : Expr) : TacticM (Option Expr) := do
+    if let some app ← matchMatcherApp? e then return app.discrs.find? (·.isFVar)
+    return (← recMajor? e).filter (·.isFVar)
+  let mut x? : Option Expr := none
+  for e in (#[Q, X].append qa).append xa do
+    if x?.isNone then x? ← discrOf e
+  if let some x := x? then
+    let saved ← saveState
+    try
+      let mut out := []
+      for sg in ← g.cases x.fvarId! do
+        for g' in ← runTac sg.mvarId (← `(tactic| try dsimp only)) do
+          out := out ++ (← solve (fuel - 1) g')
+      return out
+    catch _ => saved.restore
   -- A conditional on the right: decided if its condition is known, each case otherwise.
   if Q.isAppOf ``ite || Q.isAppOf ``dite then
     let saved ← saveState
@@ -610,6 +688,18 @@ partial def solve (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withCon
       catch _ =>
         saved.restore
         return acc ++ [g]) []
+  -- An assertion on the left defined, reducibly, as an existential or a pure fact: unfolded,
+  -- so that its variable is introduced before the right's witnesses are chosen.
+  for a in xa do
+    if a.isAppOf ``SepAlg.pureA || a.isAppOf ``iSup then continue
+    let some c := a.getAppFn.constName? | continue
+    let a' ← whnfR a
+    unless a'.isAppOf ``iSup || a'.isAppOf ``SepAlg.pureA do continue
+    let saved ← saveState
+    if let [g'] ← (try runTac g (← `(tactic| dsimp only [$(mkIdent c):ident]))
+        catch _ => pure []) then
+      if (← instantiateMVars (← g'.getType)) != t then return ← solve (fuel - 1) g'
+    saved.restore
   -- A pure fact on the left: a hypothesis.
   if let some (_, Y, e) ← focusBy X (fun a => return a.isAppOf ``SepAlg.pureA) then
     let gs ← runTac g (← `(tactic| refine SepRG.le_of_pure_left (Y := $(← Term.exprToSyntax Y))
@@ -721,45 +811,91 @@ partial def solve (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withCon
 
 /-! #### The precondition, backwards -/
 
-/-- The registered separation-logic specification of a program: a family of triples over frames,
+/-- A hypothesis with premises before its frame, `∀ x, φ x → ∀ y R, T …`, as one with the
+premises asserted in its precondition, `∀ x y R, T (embed ((⌜φ x⌝ * P) * R)) …`
+(`fTripleS_pure_imp` and its kinds), one premise at a time; a hypothesis with none as it is. -/
+partial def premisesAsserted (h : Expr) : MetaM (List Expr) := do
+  let some h' ← assertOne h | return [h]
+  premisesAsserted h'
+where
+  assertOne (h : Expr) : MetaM (Option Expr) := do
+    let ty ← instantiateMVars (← inferType h)
+    forallTelescope ty fun xs body => do
+      let some rule := (if body.isAppOf ``Comp.FTripleS then some ``SepRG.fTripleS_pure_imp
+          else if body.isAppOf ``Comp.FTriple then some ``SepRG.fTriple_pure_imp
+          else if body.isAppOf ``Comp.RGTriple then some ``SepRG.rgTriple_pure_imp
+          else if body.isAppOf ``Comp.RGPTriple then some ``SepRG.rgpTriple_pure_imp
+          else none : Option Name) | return none
+      -- The frame: the last binder.
+      let some R := xs.back? | return none
+      let tArgs := body.getAppArgs
+      let pre := tArgs[tArgs.size - (if body.isAppOf ``Comp.FTripleS then 4 else 3)]!
+      unless pre.isAppOf ``PointedResource.embed && pre.appArg!.isAppOfArity ``HMul.hMul 6 &&
+          pre.appArg!.appArg! == R do
+        return none
+      -- The first premise before the frame that nothing later mentions.
+      let some i ← (List.range (xs.size - 1)).findM? fun i => do
+          let x := xs[i]!
+          unless ← isProp (← inferType x) do return false
+          let later ← (xs.extract (i + 1) xs.size).mapM fun y => inferType y
+          return !later.any (·.containsFVar x.fvarId!) && !body.containsFVar x.fvarId!
+        | return none
+      let p := xs[i]!
+      let between := xs.extract (i + 1) (xs.size - 1)
+      let before := xs.extract 0 i
+      let inner ← mkLambdaFVars #[p] (← mkLambdaFVars #[R] (mkAppN h xs))
+      let some lem ← observing? (mkAppM rule #[inner]) | return none
+      let some lem ← observing? (mkLambdaFVars (before ++ between) lem) | return none
+      return some lem
+
+/-- A specification of `m` from `c`, a lemma or a hypothesis: a family of triples over frames,
 `∀ R, T ρ g (embed (P * R)) m …`, as a family over what the program does not fix and the frame
 (`SLVCGen.familyOf`), and its kind of triple: total (`Comp.RGTriple`), partial
-(`Comp.RGPTriple`), of a family (`Comp.FTriple`), or of a family, stepping (`Comp.FTripleS`).
-The latest registered is tried first, so a user's specification of a program comes before the
-library's, as a protocol on a write before the write's small axiom. -/
+(`Comp.RGPTriple`), of a family (`Comp.FTriple`), or of a family, stepping (`Comp.FTripleS`). -/
+def specFamilyOf? (c m fam : Expr) : TacticM (Option (Expr × Name)) := do
+  let saved ← saveState
+  let r? ← observing? do
+    let (args, bis, ty) ← forallMetaTelescope (← inferType c)
+    let stepping := ty.isAppOf ``Comp.FTripleS
+    unless stepping || ty.isAppOf ``Comp.RGTriple || ty.isAppOf ``Comp.RGPTriple ||
+        ty.isAppOf ``Comp.FTriple do
+      failure
+    let tArgs := ty.getAppArgs
+    -- The program: before the postcondition, and the steps if any.
+    let prog := tArgs[tArgs.size - (if stepping then 3 else 2)]!
+    unless ← withTransparency .instances (isDefEq prog m) do failure
+    -- Of the goal's family, if one of a family.
+    if stepping || ty.isAppOf ``Comp.FTriple then
+      let F := tArgs[tArgs.size - (if stepping then 8 else 6)]!
+      unless ← isDefEq F fam do failure
+    -- The frame: beside the precondition.
+    let pre ← instantiateMVars tArgs[tArgs.size - (if stepping then 4 else 3)]!
+    unless pre.isAppOf ``PointedResource.embed && pre.appArg!.isAppOfArity ``HMul.hMul 6 do
+      failure
+    let frame := pre.appArg!.appArg!
+    unless frame.isMVar && args.contains frame do failure
+    for a in args, bi in bis do
+      if bi.isInstImplicit && !(← a.mvarId!.isAssigned) then
+        if let some inst ← synthInstance? (← instantiateMVars (← inferType a)) then
+          a.mvarId!.assign inst
+    let ms ← args.filterM fun a => return a != frame && !(← a.mvarId!.isAssigned)
+    return (← familyOf c args ms frame, ty.getAppFn.constName!)
+  if r?.isNone then saved.restore
+  return r?
+
+/-- The separation-logic specification of a program: from a hypothesis first, so that a program
+known only by its specification (a code fetched from the state, say) is taken by it, and then
+from the registered lemmas (`@[rg_spec]`), the latest first, so a user's specification of a
+program comes before the library's, as a protocol on a write before the write's small axiom.
+A hypothesis whose premises come before its frame, `∀ x, φ x → ∀ R, …`, is used with the premises
+asserted in its precondition (`SepRG.fTriple_of_imp` and its kinds). -/
 def specFamily? (m fam : Expr) : TacticM (Option (Expr × Name)) := do
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    for h in ← premisesAsserted d.toExpr do
+      if let some r ← specFamilyOf? h m fam then return some r
   for thm in (← labelled `rg_spec).reverse do
-    let saved ← saveState
-    let r? ← observing? do
-      let c ← mkConstWithFreshMVarLevels thm
-      let (args, bis, ty) ← forallMetaTelescope (← inferType c)
-      let stepping := ty.isAppOf ``Comp.FTripleS
-      unless stepping || ty.isAppOf ``Comp.RGTriple || ty.isAppOf ``Comp.RGPTriple ||
-          ty.isAppOf ``Comp.FTriple do
-        failure
-      let tArgs := ty.getAppArgs
-      -- The program: before the postcondition, and the steps if any.
-      let prog := tArgs[tArgs.size - (if stepping then 3 else 2)]!
-      unless ← withTransparency .instances (isDefEq prog m) do failure
-      -- Of the goal's family, if one of a family.
-      if stepping || ty.isAppOf ``Comp.FTriple then
-        let F := tArgs[tArgs.size - (if stepping then 8 else 6)]!
-        unless ← isDefEq F fam do failure
-      -- The frame: beside the precondition.
-      let pre ← instantiateMVars tArgs[tArgs.size - (if stepping then 4 else 3)]!
-      unless pre.isAppOf ``PointedResource.embed && pre.appArg!.isAppOfArity ``HMul.hMul 6 do
-        failure
-      let frame := pre.appArg!.appArg!
-      unless frame.isMVar && args.contains frame do failure
-      for a in args, bi in bis do
-        if bi.isInstImplicit && !(← a.mvarId!.isAssigned) then
-          if let some inst ← synthInstance? (← instantiateMVars (← inferType a)) then
-            a.mvarId!.assign inst
-      let ms ← args.filterM fun a => return a != frame && !(← a.mvarId!.isAssigned)
-      return (← familyOf c args ms frame, ty.getAppFn.constName!)
-    match r? with
-    | some fam => return some fam
-    | none => saved.restore
+    if let some r ← specFamilyOf? (← mkConstWithFreshMVarLevels thm) m fam then return some r
   return none
 
 /-- Goals left under a binder since abstracted: each now stands for a new one over the binder,
@@ -848,27 +984,29 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
     return out.toList ++ others
   -- A `match` on a variable, a value read say: the precondition is the same case analysis
   -- (`RGVCGen.casesPre`); split on the variable and continue in each case.
-  if let some app ← matchMatcherApp? m then
-    if let some x := app.discrs.find? (·.isFVar) then
-      let W := pt.pre.appArg!
-      if W.getAppFn.isMVar then
-        let saved ← saveState
-        let ok ← (do
-          let some pre ← RGVCGen.casesPre x (← inferType W) | return false
-          unless ← isDefEq W pre do return false
-          -- The flag likewise, where it is still to be found.
-          let s ← instantiateMVars pt.flag
-          if s.getAppFn.isMVar then
-            let some sPre ← RGVCGen.casesPre x (mkConst ``Bool) | return false
-            return ← isDefEq s sPre
-          return true : TacticM Bool)
-        if ok then
-          let mut out := #[]
-          for sg in ← g.cases x.fvarId! do
-            for g' in ← RGVCGen.reduceCases sg.mvarId do
-              out := out ++ (← wpGoal invs (fuel - 1) g')
-          return out.toList
-        saved.restore
+  let discr? : Option Expr ← do
+    if let some app ← matchMatcherApp? m then pure (app.discrs.find? (·.isFVar))
+    else pure ((← recMajor? m).filter (·.isFVar))
+  if let some x := discr? then
+    let W := pt.pre.appArg!
+    if W.getAppFn.isMVar then
+      let saved ← saveState
+      let ok ← (do
+        let some pre ← RGVCGen.casesPre x (← inferType W) | return false
+        unless ← isDefEq W pre do return false
+        -- The flag likewise, where it is still to be found.
+        let s ← instantiateMVars pt.flag
+        if s.getAppFn.isMVar then
+          let some sPre ← RGVCGen.casesPre x (mkConst ``Bool) | return false
+          return ← isDefEq s sPre
+        return true : TacticM Bool)
+      if ok then
+        let mut out := #[]
+        for sg in ← g.cases x.fvarId! do
+          for g' in ← RGVCGen.reduceCases sg.mvarId do
+            out := out ++ (← wpGoal invs (fuel - 1) g')
+        return out.toList
+      saved.restore
   if m.isAppOfArity ``Bind.bind 6 then
     -- `load` is a read, by its definition.
     let m₁ ← whnfR (m.getArg! 4)
@@ -912,15 +1050,26 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
     let βr := βw.appArg!
     let aTy ← inferType pt.pre.appArg!
     let embedFn := pt.pre.appFn!
-    let s₁ ← mkFreshExprMVar (mkConst ``Bool)
-    let (W', h₂, rest) ← withLocalDeclD `res βr fun res => do
+    -- The rest's flag at each result, so that a case analysis on the result can reach it.
+    let (W', h₂, S₁, rest) ← withLocalDeclD `res βr fun res => do
       let Wr ← mkFreshExprMVar aTy
+      let sr ← mkFreshExprMVar (mkConst ``Bool)
       let h ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``Comp.FTripleS
-        #[pt.fam, s₁, pt.rely, pt.guar, mkApp embedFn Wr, (mkApp k res).headBeta, pt.steps,
+        #[pt.fam, sr, pt.rely, pt.guar, mkApp embedFn Wr, (mkApp k res).headBeta, pt.steps,
           pt.post])
       let rest ← wpGoal invs (fuel - 1) h.mvarId!
+      -- A flag the rest left free asks no step of what comes before.
+      let pending ← rest.mapM fun g => do instantiateMVars (← g.getType)
+      for m in ← getMVars (← instantiateMVars sr) do
+        if ← m.isAssigned then continue
+        if pending.any fun e => (e.findMVar? (· == m)).isSome then continue
+        let none' ← forallTelescope (← instantiateMVars (← m.getType)) fun xs b => do
+          unless b.isConstOf ``Bool do return none
+          return some (← mkLambdaFVars xs (mkConst ``Bool.false))
+        if let some v := none' then m.assign v
       return (← mkLambdaFVars #[res] (← instantiateMVars Wr),
-        ← mkLambdaFVars #[res] (← instantiateMVars h), rest)
+        ← mkLambdaFVars #[res] (← instantiateMVars h),
+        ← mkLambdaFVars #[res] (← instantiateMVars sr), rest)
     let rest ← reopen rest
     -- The rule needs a result to exist: a specification with no possible result rules out
     -- running forever.
@@ -931,7 +1080,6 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
           `deriving Nonempty`), for the rule for bind at{indentExpr m}"
     let q₁ ← withLocalDeclD `b βr fun b => do
       mkLambdaFVars #[b] (mkApp embedFn (mkApp W' b).headBeta)
-    let S₁ := Expr.lam `_ βr (← instantiateMVars s₁) .default
     let h₁ ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``Comp.FTripleS
       #[pt.fam, pt.flag, pt.rely, pt.guar, pt.pre, m.getArg! 4, S₁, q₁])
     g.assign (← mkAppM ``SepRG.wp_bind #[h₂, h₁])

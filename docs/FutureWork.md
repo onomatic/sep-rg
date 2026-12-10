@@ -1106,26 +1106,30 @@ method's contract at call sites goes through the contract as a program and monot
 
 The showcase's README lists what its examples stop short of. Those not covered above:
 
-- **Separation-logic specifications from hypotheses.** `rg_vcgen`'s relational engine takes a
-  specification from a hypothesis `h : ∀ …, m ≤ Comp.spec …`, with premises, so S9's rule for
-  the fetch–execute loop, running code fetched from the heap, is proved by it. The
-  separation-logic engine (`SepRG.SLWp`) finds specifications only among `@[rg_spec]` lemmas
-  (`specFamily?`), so S9 is stated with sets of states rather than assertions. **First target:**
-  let `specFamily?` take a hypothesis whose type is a family of triples over frames, as the
-  relational engine does, and restate S9's rule in separation logic.
+- **Separation-logic specifications from hypotheses.** Done: the separation-logic engine takes a
+  program's specification from a hypothesis of the goal before the registered lemmas, its
+  premises before the frame asserted as pure facts (`SepRG.SLWp.specFamily?`,
+  `fTripleS_pure_imp`, `SepRGTest/LocalSpecs.lean`); a `match` on a call's result splits there
+  and in the entailment; and an assertion defined as an existential is opened before witnesses
+  are chosen. S9's rule is stated in separation logic and proved by `rg_vcgen`
+  (`runFrom_sl`). Its knot still uses the rule over sets of states. **First target:** the knot's
+  two bodies checked against `runFrom_sl`, with the hot-swapping rely as a frame-keeping
+  environment.
 - **Data refinement and separation logic.** Couplings are relations on states
   (`RGAlgebra.DataReif`, `CoupledRef`), not assertions, so a refinement cannot be framed or
   split by ownership. **First target:** a coupling given by an assertion on the joint state,
   with a frame rule for `Implements` that keeps the frame's resources beside it.
-- **Assertions inside a data-refined block.** Blocks now take their environment as a relation
-  (`RGAlgebra.DataReifEnv`), so code beside a device and under a caller is stated as it runs,
-  and a coupled refinement discharges an assertion its coupling guarantees (`CoupledRef.assert`).
-  What is missing is the step from either to the block: `CoupledRef` is not yet connected to
-  `ImplementsE`, and a precondition carried to an assertion in the middle of a block needs weak
-  conjunction with the environment to split over `⨾`, true in `Obs` but not a law of the
-  algebra. **First target:** a field of `StateMaps` or a lemma in `Obs` giving
-  `(c ⨾ d) ⋒ envOf E ≤ (c ⋒ envOf E) ⨾ (d ⋒ envOf E)`, and from it erasing an assertion from a
-  block where a rely-guarantee triple for the code before it establishes the assertion.
+- **Assertions inside a data-refined block.** Blocks take their environment as a relation
+  (`RGAlgebra.DataReifEnv`), and an assertion the code before it establishes, under the rely of
+  the block's environment, is erased from the block (`blockE_erase_assert`): inside the block
+  the environment keeps to its relation, so the rely constrains nothing there
+  (`rely_conj_envOf`), and padded code closed under the rely keeps its instructions' Hoare
+  triples between stable guards (`rely_conj_rawPadded_htriple`). This is the NES experiment's
+  discharge of its palette domains, made general; weak conjunction with the environment need not
+  split over `⨾`. What is left is `CoupledRef` at the block: a block whose body is refined
+  thread by thread implementing the abstract block. **First target:** `ImplementsE` from a
+  `CoupledRef` of the bodies, the initial states coupled and each environment step of the
+  concrete block matched by one of the abstract block keeping the coupling.
 - **Locks as a library.** A step keeps to the guarantee from the states it can be taken in
   (Jones's rule, `RGFamily.le_wp_pstep_guarded`, which `rg_vcgen` falls back to), and a partial
   triple whose runs stay inside a set of states needs its rely and guarantee only from there

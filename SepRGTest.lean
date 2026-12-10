@@ -8,6 +8,7 @@ import SepRGTest.Generalize
 import SepRGTest.Heap
 import SepRGTest.HeapSL
 import SepRGTest.PartialSL
+import SepRGTest.LocalSpecs
 import SepRGTest.PrismSL
 import SepRGTest.Cases
 import SepRGTest.GrwIn
