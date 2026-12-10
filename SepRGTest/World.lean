@@ -56,17 +56,15 @@ omit [InfiniteSync C W] in
 theorem bump_le (j : Bool) :
     (bump j : Comp C Unit) ≤ Comp.spec fun _ => rgt (R j) (G j) {x | x.2 j = x.1 j + 1} := by
   rg_vcgen
-  case guar =>
-    rintro ⟨a, b⟩ (h | h) <;> rw [mem_G]
-    · obtain rfl : a = b := h
-      simp
-    · obtain rfl : b = Function.update a j (a j + 1) := h
-      cases j <;> simp
   case vc =>
-    rintro s a y ⟨-, y₂, ⟨y₁, h₁, h⟩, h₂⟩
-    obtain rfl : Function.update y₁ j (y₁ j + 1) = y₂ := (Prod.mk.inj h).2
-    simp only [mem_R] at h₁ h₂
-    rw [h₂.2, Function.update_self, h₁.2]
+    refine fun s => ⟨?_, fun y _ => ?_⟩
+    · rintro a y ⟨-, y₂, ⟨y₁, h₁, h⟩, h₂⟩
+      obtain rfl : Function.update y₁ j (y₁ j + 1) = y₂ := (Prod.mk.inj h).2
+      simp only [mem_R] at h₁ h₂
+      rw [h₂.2, Function.update_self, h₁.2]
+    -- The write keeps to the guarantee, from any state.
+    · rw [mem_G]
+      cases j <;> simp
 
 /-- Both counters go up by one. -/
 theorem both_le :

@@ -1008,7 +1008,9 @@ footprint labels.
 **Open.**
 
 - Using the raw rest-pieces rather than their closure: `piece A ∥ L y ⊆ L (piece A ∥ y)`.
-- A trace model of the full algebra, so `RelAdj` and `libE_pieces` instantiate directly.
+- `RelAdj` and `libE_pieces` in a model of the full algebra. `SepRG.ParLiberation` works in the
+  finite-trace model of `SepRG.Interference`, which has no `nil`; runs (`Obs`, §9) are now a
+  model of every class, so the construction can be redone there and instantiated directly.
 - Two independent cells in a larger state (needs relational independence of lenses), and so
   `E_x E_y = E_y E_x` and C3 over runs.
 - Weak conjunction on arbitrary commands with explicit aborts, rather than only on
@@ -1099,3 +1101,55 @@ use in place of code (`RGAlgebraTest/Contracts.lean`, the showcase's S5). Modula
 method's contract at call sites goes through the contract as a program and monotonicity of
 `bind`, not through `@[rg_spec]`, whose specifications are `m ≤ Comp.spec P`; registering
 `m ≤ Comp.contract …` directly is open.
+
+## 16. Limits stated in the showcase
+
+The showcase's README lists what its examples stop short of. Those not covered above:
+
+- **Separation-logic specifications from hypotheses.** `rg_vcgen`'s relational engine takes a
+  specification from a hypothesis `h : ∀ …, m ≤ Comp.spec …`, with premises, so S9's rule for
+  the fetch–execute loop, running code fetched from the heap, is proved by it. The
+  separation-logic engine (`SepRG.SLWp`) finds specifications only among `@[rg_spec]` lemmas
+  (`specFamily?`), so S9 is stated with sets of states rather than assertions. **First target:**
+  let `specFamily?` take a hypothesis whose type is a family of triples over frames, as the
+  relational engine does, and restate S9's rule in separation logic.
+- **Data refinement and separation logic.** Couplings are relations on states
+  (`RGAlgebra.DataReif`, `CoupledRef`), not assertions, so a refinement cannot be framed or
+  split by ownership. **First target:** a coupling given by an assertion on the joint state,
+  with a frame rule for `Implements` that keeps the frame's resources beside it.
+- **Assertions inside a data-refined block.** Blocks now take their environment as a relation
+  (`RGAlgebra.DataReifEnv`), so code beside a device and under a caller is stated as it runs,
+  and a coupled refinement discharges an assertion its coupling guarantees (`CoupledRef.assert`).
+  What is missing is the step from either to the block: `CoupledRef` is not yet connected to
+  `ImplementsE`, and a precondition carried to an assertion in the middle of a block needs weak
+  conjunction with the environment to split over `⨾`, true in `Obs` but not a law of the
+  algebra. **First target:** a field of `StateMaps` or a lemma in `Obs` giving
+  `(c ⨾ d) ⋒ envOf E ≤ (c ⋒ envOf E) ⨾ (d ⋒ envOf E)`, and from it erasing an assertion from a
+  block where a rely-guarantee triple for the code before it establishes the assertion.
+- **Locks as a library.** A step keeps to the guarantee from the states it can be taken in
+  (Jones's rule, `RGFamily.le_wp_pstep_guarded`, which `rg_vcgen` falls back to), and a partial
+  triple whose runs stay inside a set of states needs its rely and guarantee only from there
+  (`Comp.RGPTriple.restrict`). With these the showcase's S10 proves a spinlock in both styles,
+  but its rule for a critical section (`critical`) is for that lock and those two counters, and
+  the separation-logic engine's call rule still asks a callee's rely and guarantee to fit the
+  caller's from every state. **First target:** concurrent separation logic's lock rule as a
+  library lemma, for any lock lens, thread identity and invariant assertion, with `acquire` and
+  `release` specified once; and a call rule that restricts the callee's rely and guarantee to a
+  stable set its precondition implies, so a critical section is used by its specification
+  inside `rg_vcgen`.
+- **Stuttering and mumbling.** The model's traces are compared step for step, not closed under
+  stuttering or mumbling as Brookes's transition traces are (`docs/DataRefinement.md` in
+  `rg-algebra`). Stuttering is handled by padding and equality under a rely (`RelyClose`), and
+  mumbling is a choice made in the abstract program (`step r ⨾ step s ⊔ step (r ∘ s)`). How
+  often mumbling is needed in practice is unexplored. Closing every specification under it
+  would be unusual for concurrency, since a specification could then run the whole program as
+  one step. **First target:** an abstract program that offers merged steps where a coupled
+  refinement needs them, and a combinator that offers them for a whole program.
+- **Pulling joins out of commands.** The entailment tactics run on commands
+  (`SepRG.CommandTactics`, the showcase's S2), apart from the distribution of joins on the
+  left. `sep_pull` and `sep_auto` distribute only the separating conjunction over joins, with
+  its own lemmas. On commands, `⨾` distributes over every join on the left
+  (`seq_iSup_left`) and `∥`, `⋒` and `⨾` on the right over nonempty ones (`par_iSup`, …).
+  **First target:** a simp set of distribution laws, extended by each library, so that one
+  `pull` serves `∗`, `∥`, `⋒` and `⨾`, with `sep_pull` and `sep_auto` its separation-logic
+  instances.
