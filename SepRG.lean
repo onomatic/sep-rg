@@ -8,13 +8,9 @@ import SepRG.Forward
 import SepRG.Relational
 import SepRG.Interference
 import SepRG.BehaviourSpec
-import SepRG.Constrainer
 import SepRG.Granularity
 import SepRG.RelyGuarantee
-import SepRG.ConstrainerAlg
 import SepRG.Sharing
-import SepRG.ParLiberation
-import SepRG.CylLiberation
 import SepRG.LensRG
 import SepRG.Cells
 import SepRG.SLRel

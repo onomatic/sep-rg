@@ -1,5 +1,5 @@
 import SepRG.Interference
-import SepAlg.Liberation
+import SepAlgArchive.Liberation
 
 /-!
 # Liberation from parallel composition, in the trace model

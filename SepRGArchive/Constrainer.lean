@@ -1,5 +1,5 @@
 import SepRG.BehaviourSpec
-import SepAlg.Liberation
+import SepAlgArchive.Liberation
 
 /-!
 # The constrainer reading, over runs

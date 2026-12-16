@@ -939,6 +939,12 @@ and an asymmetric "moves right of" relation gives a concept lattice instead of c
 
 ## 12. Liberation
 
+**Superseded (December 2026).** Liberation is now Meinicke and Hayes's axioms in the algebra
+(`RGAlgebra.Liberation`), with the runs model as an instance computed by septraction over spans,
+and local variable blocks in `RGAlgebra.LocalVar`; see `rg-algebra/docs/Liberation.md`. The
+files below moved to the archive libraries (`SepAlgArchive`, `SepRGArchive`,
+`RGAlgebraArchive`), where they still compile.
+
 Meinicke and Hayes (*Handling localisation in rely/guarantee concurrency: an algebraic
 approach*) axiomatise liberation `E_x`, which makes `x` arbitrary in every state of a run, and
 use it for local variables: `local x · c = E_x(demand id(x) ∩ c) ∩ guar id(x)`. On relations

@@ -1,5 +1,5 @@
-import SepRG.ParLiberation
-import SepRG.Constrainer
+import SepRGArchive.ParLiberation
+import SepRGArchive.Constrainer
 
 /-!
 # Liberation from parallel composition, with remainders blind to the focus
