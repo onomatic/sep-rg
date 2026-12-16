@@ -15,8 +15,11 @@ put back together up to associativity and commutativity (`SLVCGen.sepAtoms`, `SL
 
 `rg_vcgen` uses separation-logic specifications through `rg_spec_bridge`, implemented here: the
 family of a specification over what a call does not fix and the frame (`SLVCGen.familyOf`)
-gives its relational precondition (`SepRG.le_wp_of_frames`). One registry, `@[rg_spec]`,
-holds specifications of both shapes.
+gives its relational precondition (`SepRG.le_wp_of_frames`), under total or partial
+specifications. Where the callee's rely and guarantee are not shown to fit the caller's from
+every state, the call is made from a phase they keep, as for relational calls
+(`SepRG.le_wp_of_frames_const_phase`). One registry, `@[rg_spec]`, holds specifications of both
+shapes.
 -/
 
 
@@ -322,6 +325,19 @@ elab_rules : tactic
         throwError "rg_spec_bridge: not a precondition"
       unless rhs.isAppOf ``Comp.wp do throwError "rg_spec_bridge: not a precondition"
       let m := rhs.getArg! (rhs.getAppNumArgs - 2)
+      -- The precondition's family, rely and guarantee are the postcondition's, and the call owes
+      -- no step: so the precondition is the family's specification, `rgt` or `rgp`.
+      let lhs := t.getArg! 2
+      if lhs.isAppOfArity ``RGAlgebra.RGFamily.spec 10 then
+        if let .lam _ _ body _ := (rhs.getArg! (rhs.getAppNumArgs - 1)).consumeMData then
+          if body.isAppOfArity ``RGAlgebra.RGFamily.spec 10 then
+            for k in [5, 7, 8] do
+              let e := body.getArg! k
+              unless e.hasLooseBVars do
+                discard <| isDefEq (lhs.getArg! k) e
+            let s := lhs.getArg! 6
+            if (← instantiateMVars s).isMVar then
+              discard <| isDefEq s (mkConst ``Bool.false)
       for thm in ← labelled `rg_spec do
         let saved ← saveState
         let r? ← observing? do
@@ -347,10 +363,45 @@ elab_rules : tactic
         match r? with
         | some (h, keeps) =>
           let h ← Term.exprToSyntax h
-          if keeps then
-            evalTactic (← `(tactic| refine SepRG.le_wp_of_frames $h ?hr ?hg _))
-          else
-            evalTactic (← `(tactic| refine SepRG.le_wp_of_frames_const $h ?hr ?hg _))
+          -- The goal's family: total or partial.
+          let plain := if keeps then [``SepRG.le_wp_of_frames, ``SepRG.le_wp_of_frames_rgp]
+            else [``SepRG.le_wp_of_frames_const, ``SepRG.le_wp_of_frames_const_rgp]
+          let start ← saveState
+          let mut left? : Option (List MVarId) := none
+          for lem in plain do
+            let s ← saveState
+            try
+              setGoals [g]
+              evalTactic (← `(tactic| refine $(mkIdent lem) $h ?hr ?hg _))
+              left? := some (← RGAlgebra.RGVCGen.trySides (← getGoals))
+              break
+            catch _ => s.restore
+          let some left := left? | throwError "rg_spec_bridge: the specification does not fit"
+          if left.isEmpty then
+            setGoals []
+            return
+          -- The rely and guarantee not shown to fit from every state: from a phase they keep,
+          -- the state in it before the call.
+          let unconditional ← saveState
+          unless keeps do
+            for lem in [``SepRG.le_wp_of_frames_const_phase_rgp,
+                ``SepRG.le_wp_of_frames_const_phase] do
+              start.restore
+              try
+                setGoals [g]
+                evalTactic (← `(tactic| refine $(mkIdent lem) (S := ?S) $h ?hS ?hr ?hg _))
+                let mut rest := []
+                let mut found := false
+                for h' in ← getGoals do
+                  if !found && (← RGAlgebra.RGVCGen.closeByPhase h') then found := true
+                  else rest := rest ++ [h']
+                rest ← rest.filterM fun h' => return !(← h'.isAssigned)
+                unless found do failure
+                setGoals (← RGAlgebra.RGVCGen.trySides rest)
+                return
+              catch _ => pure ()
+          unconditional.restore
+          setGoals left
           return
         | none => saved.restore
       throwError "rg_spec_bridge: no separation-logic specification of{indentExpr m}"

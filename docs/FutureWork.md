@@ -1130,17 +1130,20 @@ The showcase's README lists what its examples stop short of. Those not covered a
   thread by thread implementing the abstract block. **First target:** `ImplementsE` from a
   `CoupledRef` of the bodies, the initial states coupled and each environment step of the
   concrete block matched by one of the abstract block keeping the coupling.
-- **Locks as a library.** A step keeps to the guarantee from the states it can be taken in
-  (Jones's rule, `RGFamily.le_wp_pstep_guarded`, which `rg_vcgen` falls back to), and a partial
-  triple whose runs stay inside a set of states needs its rely and guarantee only from there
-  (`Comp.RGPTriple.restrict`). With these the showcase's S10 proves a spinlock in both styles,
-  but its rule for a critical section (`critical`) is for that lock and those two counters, and
-  the separation-logic engine's call rule still asks a callee's rely and guarantee to fit the
-  caller's from every state. **First target:** concurrent separation logic's lock rule as a
-  library lemma, for any lock lens, thread identity and invariant assertion, with `acquire` and
-  `release` specified once; and a call rule that restricts the callee's rely and guarantee to a
-  stable set its precondition implies, so a critical section is used by its specification
-  inside `rg_vcgen`.
+- **Calls from a phase.** A step keeps to the guarantee from the states it can be taken in
+  (Jones's rule, `RGFamily.le_wp_pstep_guarded`), and a call whose specification's rely and
+  guarantee fit the caller's only from some states is made from a *phase*: a set they keep, a
+  hypothesis `Stable S T` or a lemma registered `@[rg_phase]`. `rg_vcgen` then asks the state in
+  the phase before the call and the fit on steps from there, and knows the call ends in it
+  (`RGFamily.le_wp_spec_rgp_phase`; for separation-logic specifications,
+  `SepRG.le_wp_of_frames_const_phase`). The showcase's S10 proves its separation-logic thread so,
+  in one call, the critical section by its specification: concurrent separation logic's rule for
+  a critical section, applied by the tactic. A lock library is not planned: S10 and S11 show how
+  locks are built. What is left: phases for separation-logic specifications whose rely keeps the
+  frame (`frameRely`); the backward engine for assertions (`wp_call`), which still asks a
+  callee's rely and guarantee to fit from every state; and registered phases with parameters the
+  callee's steps do not fix (S10 gives `held_stable w` as a hypothesis). **First target:** the
+  phase rule in `wp_call`, the phase an assertion beside the frame.
 - **Stuttering and mumbling.** The model's traces are compared step for step, not closed under
   stuttering or mumbling as Brookes's transition traces are (`docs/DataRefinement.md` in
   `rg-algebra`). Stuttering is handled by padding and equality under a rely (`RelyClose`), and

@@ -249,6 +249,112 @@ theorem le_wp_of_frames_const {ι : Type} [Nonempty β] {rc gc : Set (σ × σ)}
       fun _ h => h.elim
   · exact Comp.rgt_le_wp_of_rgTriple ((h i R).mono_rg hr hg) fun _ hx => hx
 
+/-- Under partial specifications: as `le_wp_of_frames`, a total specification being a partial
+one. -/
+theorem le_wp_of_frames_rgp {ι : Type} [Nonempty β] {rc gc : Set (σ × σ)} {m : Comp C β}
+    {P : ι → Assertion (closedResource σ)} {Q : ι → β → Assertion (closedResource σ)}
+    (h : ∀ i R, Comp.RGTriple (frameRely rc R) gc (embed (P i * R)) m fun b => embed (Q i b * R))
+    (hr : r ⊆ rc) (hg : gc ⊆ g) (q : β → Set (σ × σ)) :
+    rgp r g {x | ∃ i R, StableFrame r R ∧ x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → (x.1, y) ∈ q b} ≤
+      Comp.wp m fun b => rgp r g (q b) := by
+  let D : Option (ι × Assertion (closedResource σ)) → Set (σ × σ) := fun j => match j with
+    | none => ∅
+    | some (i, R) => {x | StableFrame r R ∧ x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → (x.1, y) ∈ q b}
+  refine (rgp_mono (b := ⋃ j, D j) ?_).trans ?_
+  · rintro x ⟨i, R, hx⟩
+    exact Set.mem_iUnion.mpr ⟨some (i, R), hx⟩
+  rw [rgp_iUnion]
+  refine iSup_le fun j => ?_
+  rcases j with _ | ⟨i, R⟩
+  · exact Comp.rgp_le_wp_of_rgpTriple (p := ∅) (q' := fun _ => ∅)
+      (Comp.RGPTriple.of_rgTriple Comp.RGTriple.of_empty) fun _ h => h.elim
+  · by_cases hR : StableFrame r R
+    · exact Comp.rgp_le_wp_of_rgpTriple
+        (Comp.RGPTriple.of_rgTriple ((h i R).mono_rg (subset_frameRely hr hR) hg))
+        fun _ hx => hx.2
+    · exact Comp.rgp_le_wp_of_rgpTriple (p := ∅) (q' := fun _ => ∅)
+        (Comp.RGPTriple.of_rgTriple Comp.RGTriple.of_empty) fun _ hx => (hR hx.1).elim
+
+/-- Under partial specifications: as `le_wp_of_frames_const`. -/
+theorem le_wp_of_frames_const_rgp {ι : Type} [Nonempty β] {rc gc : Set (σ × σ)} {m : Comp C β}
+    {P : ι → Assertion (closedResource σ)} {Q : ι → β → Assertion (closedResource σ)}
+    (h : ∀ i R, Comp.RGTriple rc gc (embed (P i * R)) m fun b => embed (Q i b * R))
+    (hr : r ⊆ rc) (hg : gc ⊆ g) (q : β → Set (σ × σ)) :
+    rgp r g {x | ∃ i R, x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → (x.1, y) ∈ q b} ≤
+      Comp.wp m fun b => rgp r g (q b) := by
+  let D : Option (ι × Assertion (closedResource σ)) → Set (σ × σ) := fun j => match j with
+    | none => ∅
+    | some (i, R) => {x | x.2 ∈ embed (P i * R) ∧ ∀ b y, y ∈ embed (Q i b * R) → (x.1, y) ∈ q b}
+  refine (rgp_mono (b := ⋃ j, D j) ?_).trans ?_
+  · rintro x ⟨i, R, hx⟩
+    exact Set.mem_iUnion.mpr ⟨some (i, R), hx⟩
+  rw [rgp_iUnion]
+  refine iSup_le fun j => ?_
+  rcases j with _ | ⟨i, R⟩
+  · exact Comp.rgp_le_wp_of_rgpTriple (p := ∅) (q' := fun _ => ∅)
+      (Comp.RGPTriple.of_rgTriple Comp.RGTriple.of_empty) fun _ h => h.elim
+  · exact Comp.rgp_le_wp_of_rgpTriple (Comp.RGPTriple.of_rgTriple ((h i R).mono_rg hr hg))
+      fun _ hx => hx
+
+/-- A separation-logic specification with a rely not depending on the frame, used from a phase
+`S` that its rely and guarantee keep, under a rely and guarantee agreeing with its own on steps
+from `S`: as `le_wp_of_frames_const`, with the state in `S` before the call, and after it. A
+critical section proved with no interference, say, called where the thread holds the lock. -/
+theorem le_wp_of_frames_const_phase [InfiniteSync C σ] {ι : Type} [Nonempty β]
+    {rc gc : Set (σ × σ)} {m : Comp C β} {P : ι → Assertion (closedResource σ)}
+    {Q : ι → β → Assertion (closedResource σ)} {S : Set σ}
+    (h : ∀ i R, Comp.RGTriple rc gc (embed (P i * R)) m fun b => embed (Q i b * R))
+    (hS : Stable S (rc ∪ gc)) (hr : ∀ x ∈ r, x.1 ∈ S → x ∈ rc) (hg : ∀ x ∈ gc, x.1 ∈ S → x ∈ g)
+    (q : β → Set (σ × σ)) :
+    rgt r g {x | x.2 ∈ S ∧ ∃ i R, x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → y ∈ S → (x.1, y) ∈ q b} ≤
+      Comp.wp m fun b => rgt r g (q b) := by
+  let D : Option (ι × Assertion (closedResource σ)) → Set (σ × σ) := fun j => match j with
+    | none => ∅
+    | some (i, R) => {x | x.2 ∈ S ∧ x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → y ∈ S → (x.1, y) ∈ q b}
+  refine (rgt_mono (b := ⋃ j, D j) ?_).trans ?_
+  · rintro x ⟨hx, i, R, hx'⟩
+    exact Set.mem_iUnion.mpr ⟨some (i, R), hx, hx'⟩
+  rw [rgt_iUnion]
+  refine iSup_le fun j => ?_
+  rcases j with _ | ⟨i, R⟩
+  · exact Comp.rgt_le_wp_of_rgTriple (p := ∅) (q' := fun _ => ∅) Comp.RGTriple.of_empty
+      fun _ h => h.elim
+  · exact Comp.rgt_le_wp_of_rgTriple
+      (((h i R).inv hS).restrict Set.inter_subset_right hS hr hg)
+      fun _ hx => ⟨⟨hx.2.1, hx.1⟩, fun b y hy => hx.2.2 b y hy.1 hy.2⟩
+
+/-- Under partial specifications: as `le_wp_of_frames_const_phase`, with no need for infinite
+runs to synchronise. -/
+theorem le_wp_of_frames_const_phase_rgp {ι : Type} [Nonempty β]
+    {rc gc : Set (σ × σ)} {m : Comp C β} {P : ι → Assertion (closedResource σ)}
+    {Q : ι → β → Assertion (closedResource σ)} {S : Set σ}
+    (h : ∀ i R, Comp.RGTriple rc gc (embed (P i * R)) m fun b => embed (Q i b * R))
+    (hS : Stable S (rc ∪ gc)) (hr : ∀ x ∈ r, x.1 ∈ S → x ∈ rc) (hg : ∀ x ∈ gc, x.1 ∈ S → x ∈ g)
+    (q : β → Set (σ × σ)) :
+    rgp r g {x | x.2 ∈ S ∧ ∃ i R, x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → y ∈ S → (x.1, y) ∈ q b} ≤
+      Comp.wp m fun b => rgp r g (q b) := by
+  let D : Option (ι × Assertion (closedResource σ)) → Set (σ × σ) := fun j => match j with
+    | none => ∅
+    | some (i, R) => {x | x.2 ∈ S ∧ x.2 ∈ embed (P i * R) ∧
+        ∀ b y, y ∈ embed (Q i b * R) → y ∈ S → (x.1, y) ∈ q b}
+  refine (rgp_mono (b := ⋃ j, D j) ?_).trans ?_
+  · rintro x ⟨hx, i, R, hx'⟩
+    exact Set.mem_iUnion.mpr ⟨some (i, R), hx, hx'⟩
+  rw [rgp_iUnion]
+  refine iSup_le fun j => ?_
+  rcases j with _ | ⟨i, R⟩
+  · exact Comp.rgp_le_wp_of_rgpTriple (p := ∅) (q' := fun _ => ∅)
+      (Comp.RGPTriple.of_rgTriple Comp.RGTriple.of_empty) fun _ h => h.elim
+  · exact Comp.rgp_le_wp_of_rgpTriple
+      ((Comp.RGPTriple.of_rgTriple ((h i R).inv hS)).restrict Set.inter_subset_right hS hr hg)
+      fun _ hx => ⟨⟨hx.2.1, hx.1⟩, fun b y hy => hx.2.2 b y hy.1 hy.2⟩
+
 /-- A triple under a rely, from one under any rely within it. -/
 theorem rely_of {T : Set (σ × σ) → Prop} [SetRel.IsRefl r] [SetRel.IsTrans r]
     (h : ∀ (rely : Set (σ × σ)) [SetRel.IsRefl rely] [SetRel.IsTrans rely], rely ⊆ r → T rely) :
