@@ -13,7 +13,7 @@ concrete step.
 The annotated program is proved over `S` by the vcgens, with the coupling an invariant: that is
 the abstract view kept as ghost state (`docs/DataRefinement.md`, option B). Clients are proved
 against the abstract view. Relating separately written programs over different state types,
-with no ghost view, is `RGAlgebra.StateMaps` (route 2 of the design note).
+with no ghost view, is `RGAlgebra.Presheaf` (route 2 of the design note).
 -/
 
 namespace SepRG
