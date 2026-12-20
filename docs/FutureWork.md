@@ -1089,8 +1089,23 @@ data refinement), and `rg_vcgen` finds threads' specifications rather than askin
 compatibility is worth keeping, since `vcgen` is more mature: its library of specifications, its
 invariant suggestions and its `grind` integration apply to sequential parts as they are.
 
-**Open.** `while` loops (a variant on the shared state, or partial correctness), `Comp.spec`
-leaves, and dropping the `∥` rule's side condition that its postcondition relates something.
+`while` and `repeat` loops written at `RGProg` are the loops of programs, and `vcgen` takes them
+by Lean's own rule for loops restated for them (`RGProg.forIn_loop_spec`): an invariant with the
+loop's exit flag and a measure each iteration decreases, on the shared state if the rely does not
+increase it (`RGAlgebraTest/StdWP.lean`, a countdown beside an environment that lowers the
+counter).
+
+Under `StateT`, `ReaderT`, `ExceptT` and `OptionT` over a monad with a greatest loop
+(`RGAlgebra.GreatestLoop`, which programs have), stacked or not, `while` is the greatest loop,
+whose `run`s are the loop of programs carrying what the transformers add, and `rg_vcgen` takes it
+annotated over that. Code written for any monad has Lean's own loop, some solution of its
+unfolding chosen without saying which; it is below the greatest
+(`GreatestLoop.leanLoop_le_gloop`), so `rg_vcgen` proves the greatest in its place, and over
+`RGProg` it unfolds (`RGProg.instMonadTail`), so `vcgen` takes it by Lean's own rule
+(`RGAlgebraTest/VCGen.lean`, `RGAlgebraTest/StdWP.lean`).
+
+**Open.** `Comp.spec` leaves, and dropping the `∥` rule's side condition that its postcondition
+relates something.
 
 ## 15. Contracts and nondeterminism inside programs
 
