@@ -20,9 +20,9 @@ import SepRGTest.DataRefCounter
 /-!
 # What the library rests on
 
-Every declaration of `SepRG`, `SepObs` and the tests uses no axioms beyond Lean's own three: `propext`, `Classical.choice`
-and `Quot.sound`. No `sorry` (which would show as `sorryAx`) and no `native_decide`
-(`Lean.ofReduceBool`).
+Every declaration of `SepRG`, `SepObs` and the tests uses no axioms beyond Lean's own three:
+`propext`, `Classical.choice` and `Quot.sound`. No `sorry` (which would show as `sorryAx`) and no
+`native_decide` (`Lean.ofReduceBool`).
 -/
 
 namespace SepRGTest

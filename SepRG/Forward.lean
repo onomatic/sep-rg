@@ -65,7 +65,7 @@ theorem read_fwd (l : LawfulLens α a) (v : a) {f : a → Prog C β}
     (h : CTriple X (f v) Q) : CTriple X (#l >>= f) Q := by
   intro S k hk
   unfold STriple
-  show HTriple _ (Prog.read l.get fun b => f b k) _
+  change HTriple _ (Prog.read l.get fun b => f b k) _
   unfold Prog.read
   rw [iSup]
   refine HTriple.choice ?_

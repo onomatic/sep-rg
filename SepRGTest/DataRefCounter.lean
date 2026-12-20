@@ -100,3 +100,5 @@ example : (incTwice : Comp C Unit) ≤ Comp.spec fun _ => atspec
   obtain ⟨hy, ey⟩ := h₁ hs
   obtain ⟨hz, ez⟩ := h₂ hy
   exact ⟨hz, by omega⟩
+
+end CounterExample

@@ -13,6 +13,9 @@ lens onto its contents: writes are writes through it, and threads own cells as t
 Each example is proved there, and the original code runs.
 -/
 
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
+
 open RGAlgebra SeqAlgebra RelyGuaranteeAlgebra SepRG Classical
 
 namespace HeapExample

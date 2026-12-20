@@ -9,10 +9,11 @@ import RGAlgebra.Heap
 A world reaches the cells of each type through lenses: their contents (`HasHeap`), and which are
 allocated (`HasAlloc`). A world holding cells has a lens onto them (`HasCells`), and both come
 through it: how the world lays them out is not said, so any data structure holding cells is a
-world, by giving the lens. Products of worlds have one through either projection. A cell `r` is then itself a lens, onto its contents (`cellLens r`), so
-the ownership of cells is the ownership of lenses (`lensMoves`), and writing one is a write
-through its lens (`lensWrite`): guarantees follow from `rg_guar`, and preconditions by
-substitution. Cells of different types are in different heaps, so they cannot alias.
+world, by giving the lens. Products of worlds have one through either projection. A cell `r` is then
+itself a lens, onto its contents (`cellLens r`), so the ownership of cells is the ownership of
+lenses (`lensMoves`), and writing one is a write through its lens (`lensWrite`): guarantees follow
+from `rg_guar`, and preconditions by substitution. Cells of different types are in different heaps,
+so they cannot alias.
 
 The operations of `MonadHeap` and `MonadAlloc` at programs: reading a cell reads the world;
 writing or changing it is a padded step writing through its lens; changing it and returning a
@@ -28,6 +29,9 @@ any other.
 -/
 
 namespace SepRG
+
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
 
 open Optics SepAlg RGAlgebra Classical
 

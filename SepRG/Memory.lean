@@ -25,6 +25,10 @@ Objects of different types are distinct by separation, as objects of one type ar
 namespace SepRG
 
 open Optics RGAlgebra SepAlg
+
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
+
 open Classical
 
 variable {Addr V : Type}

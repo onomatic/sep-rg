@@ -7,6 +7,7 @@ defaultTargets = ["SepRG", "SepRGTest", "SepObs", "SepRGArchive"]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
+weak.linter.style.header = false # no copyright headers: these are not Mathlib files
 maxSynthPendingDepth = 3
 
 [[require]]

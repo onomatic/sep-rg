@@ -27,6 +27,10 @@ thread owns the allocator; threads allocating in parallel would share it.
 namespace SepRG
 
 open SepAlg Optics RGAlgebra PointedResource closedResource LensRes
+
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
+
 open Classical
 
 /-! ### Lenses through lenses -/
@@ -354,7 +358,6 @@ theorem create_sl (A : Set Addr) (v : α) : ∀ R,
     rw [hx2]
     have := create_step (v := v) c hc hs
     refine embed_mono (sep_mono_left ?_) this
-    beta_reduce
     rw [pureA_sep_of hc]
     refine sep_mono_right (le_trans ?_ (le_iSup _ (poolRest f)))
     rw [pureA_sep_of (show (A ∪ refRegion c).Finite from

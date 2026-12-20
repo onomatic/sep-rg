@@ -550,7 +550,8 @@ partial def closeFrame (g : MVarId) : TacticM (List MVarId) := g.withContext do
   -- Matched by shape: unifying with a frame's form can unfold the assertions far.
   let saved ← saveState
   let direct ← try
-      if X.isAppOf ``SepRG.stableWand then runTac g (← `(tactic| exact SepRG.stableFrame_stableWand))
+      if X.isAppOf ``SepRG.stableWand then
+        runTac g (← `(tactic| exact SepRG.stableFrame_stableWand))
       else if X.isAppOf ``Top.top then runTac g (← `(tactic| exact SepRG.stableFrame_top))
       else
         match ← frameHyp? with

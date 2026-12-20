@@ -93,7 +93,8 @@ theorem par_ACR {R₁ R₂ R r₁ r₂ r g₁ g₂ g : Set (σ × σ)} (hR : R�
     (hr₁ : r ⊆ r₁) (hr₂ : r ⊆ r₂) (h₁₂ : g₁ ⊆ r₂) (h₂₁ : g₂ ⊆ r₁) (hg₁ : g₁ ⊆ g)
     (hg₂ : g₂ ⊆ g) : par (ACR R₁ r₁ g₁) (ACR R₂ r₂ g₂) ⊆ ACR R r g := by
   rintro t ⟨t₁, h₁, t₂, h₂, hm⟩
-  refine ⟨par_AC (p := Set.univ) (fun _ _ => ⟨trivial, trivial⟩) hr₁ hr₂ h₁₂ h₂₁ hg₁ hg₂ ⟨t₁, h₁.1, t₂, h₂.1, hm⟩, ?_⟩
+  refine ⟨par_AC (p := Set.univ) (fun _ _ => ⟨trivial, trivial⟩)
+      hr₁ hr₂ h₁₂ h₂₁ hg₁ hg₂ ⟨t₁, h₁.1, t₂, h₂.1, hm⟩, ?_⟩
   intro henv
   obtain ⟨e₁, e₂⟩ := par_env hr₁ hr₂ h₁₂ h₂₁ h₁.1 h₂.1 hm henv
   have end₁ := h₁.2 e₁

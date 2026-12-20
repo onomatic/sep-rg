@@ -994,8 +994,8 @@ dual `A_x = ¬E_x¬` liberates relies: `E_x(rely r) = rely(A_x r)`.
 - Interleaving is a special case: `par (bspec y) (bspec r)` meets the weak conjunction
   (`par_le_wconj`).
 
-**Liberation from `∥`, in the trace model** (`SepRG/ParLiberation.lean`). The abstract
-`E c = P ∥ L c` (`RGAlgebra/Liberation.lean`) needs `L` left adjoint to `P ∥ ·` and
+**Liberation from `∥`, in the trace model** (`SepRGArchive/ParLiberation.lean`). The abstract
+`E c = P ∥ L c` (`RGAlgebraArchive/ParLiberation.lean`) needs `L` left adjoint to `P ∥ ·` and
 cancellation. On all commands the adjoint does not exist (`par_not_inf`): a step of `P`'s kind
 could be either side's. Relative to remainders (saturated, never taking `P`'s steps) it does
 (`L_subset_iff`), and threads that can idle cancel (`cancel`), so the abstract file now asks
@@ -1003,7 +1003,7 @@ for a relative adjunction (`RelAdj`). But the result only forgets authorship of 
 keeps all states (`libE_eq`, `libE_states`): in the interleaving model `∥` relabels steps and
 cannot liberate state, the run-level form of the mover reading's limitation.
 
-With remainders blind to the focus (`SepRG/CylLiberation.lean`: closed under havocking it
+With remainders blind to the focus (`SepRGArchive/CylLiberation.lean`: closed under havocking it
 state by state, stuttering, and changing who took a focus-only step), the degeneracy goes.
 Remainders are the fixed points of `P ∥ ·` (`par_rem`), `L` is closure and a relative
 adjoint, single pieces cancel (`piece_precise`), the piece law holds (`libE_pieces`,
@@ -1014,7 +1014,7 @@ footprint labels.
 **Open.**
 
 - Using the raw rest-pieces rather than their closure: `piece A ∥ L y ⊆ L (piece A ∥ y)`.
-- `RelAdj` and `libE_pieces` in a model of the full algebra. `SepRG.ParLiberation` works in the
+- `RelAdj` and `libE_pieces` in a model of the full algebra. `SepRGArchive/ParLiberation.lean` works in the
   finite-trace model of `SepRG.Interference`, which has no `nil`; runs (`Obs`, §9) are now a
   model of every class, so the construction can be redone there and instantiated directly.
 - Two independent cells in a larger state (needs relational independence of lenses), and so

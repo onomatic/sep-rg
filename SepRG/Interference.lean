@@ -165,7 +165,7 @@ theorem guar_subset_guar_mul_right (y z : relResource σ) :
 theorem polar_basis_mul (y z : relResource σ) :
     (relCommuteRel σ).polar (partial_semigroup.mul y z).basis.carrier =
       (relCommuteRel σ).polar y.basis.carrier ∩ (relCommuteRel σ).polar z.basis.carrier := by
-  show (relCommuteRel σ).polar ((relCommuteRel σ).polar ((relCommuteRel σ).polar
+  change (relCommuteRel σ).polar ((relCommuteRel σ).polar ((relCommuteRel σ).polar
     (y.basis.carrier ∪ z.basis.carrier))) = _
   rw [SymmRel.polar_polar_polar, SymmRel.polar_union]
 

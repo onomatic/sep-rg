@@ -25,6 +25,9 @@ are then stable wands: the largest stable frame below the wand, entailed by a lo
 the given frame.
 -/
 
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
+
 open RGAlgebra SeqAlgebra RelyGuaranteeAlgebra SepRG SepAlg PointedResource Classical
 open HeapExample (moveInto twoCells mixed H)
 

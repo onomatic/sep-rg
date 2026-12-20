@@ -17,6 +17,9 @@ specification may say that the program steps (`Comp.FTripleS … (fun _ => true)
 iteration whose only step is in threads specified so steps (`bumpWhile`).
 -/
 
+-- References have no decidable equality, nor sets decidable membership: reasoning is classical.
+set_option linter.style.openClassical false
+
 open RGAlgebra SeqAlgebra RelyGuaranteeAlgebra SepRG SepAlg PointedResource Classical
 
 namespace PartialSLExample

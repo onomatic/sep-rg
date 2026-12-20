@@ -111,7 +111,7 @@ theorem focusTests_subset_polar : focusTests l ⊆ (relCommuteRel σ).polar (foc
 
 /-- Readers are compatible with each other. -/
 theorem reader_D_self : reader l ## reader l := by
-  show (ClosedSet.closure (focusTests l) : ClosedSet (relCommuteRel σ)).carrier ⊆
+  change (ClosedSet.closure (focusTests l) : ClosedSet (relCommuteRel σ)).carrier ⊆
     (relCommuteRel σ).polar (ClosedSet.closure (focusTests l)).carrier
   rw [ClosedSet.closure_carrier, SymmRel.polar_polar_polar]
   exact SymmRel.polar_anti (focusTests_subset_polar l)
@@ -120,7 +120,7 @@ theorem reader_D_self : reader l ## reader l := by
 theorem reader_mul_self : partial_semigroup.mul (reader l) (reader l) = reader l := by
   ext1
   · exact Endorel.id_comp _
-  · show partial_semigroup.mul (ClosedSet.closure (focusTests l))
+  · change partial_semigroup.mul (ClosedSet.closure (focusTests l))
         (ClosedSet.closure (focusTests l)) =
       (ClosedSet.closure (focusTests l) : ClosedSet (relCommuteRel σ))
     exact ClosedSet.ext (by rw [ClosedSet.mul_carrier, Set.union_self, ClosedSet.closed])
@@ -164,7 +164,7 @@ theorem focusTests_subset_basis : focusTests l ⊆ (RelLens.basis l).carrier := 
 /-- The reader grants fewer permissions than points-to. -/
 theorem reader_le_mapsTo (v : a) : PermLe (reader l) (mapsTo l v) := by
   refine ⟨fun q hq => ?_, fun t _ => ⟨t, rfl⟩⟩
-  show q ∈ (RelLens.basis l).carrier
+  change q ∈ (RelLens.basis l).carrier
   rw [← (RelLens.basis l).closed]
   exact SymmRel.polar_anti (SymmRel.polar_anti (focusTests_subset_basis l)) hq
 
