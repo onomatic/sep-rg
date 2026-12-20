@@ -20,6 +20,7 @@ import SepRG.SLPar
 import SepRG.SLFamily
 import SepRG.SLSplit
 import SepRG.DataRef
+import SepRG.SLCoupling
 import SepRG.SLVCGen
 import SepRG.SLWp
 import SepRG.Memory

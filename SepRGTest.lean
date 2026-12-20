@@ -15,4 +15,5 @@ import SepRGTest.GrwIn
 import SepRGTest.ClearZp
 import SepRGTest.Arrays
 import SepRGTest.DataRefCounter
+import SepRGTest.SLCoupling
 import SepRGTest.Axioms

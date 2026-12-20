@@ -1136,10 +1136,16 @@ The showcase's README lists what its examples stop short of. Those not covered a
   (`runFrom_sl`). Its knot still uses the rule over sets of states. **First target:** the knot's
   two bodies checked against `runFrom_sl`, with the hot-swapping rely as a frame-keeping
   environment.
-- **Data refinement and separation logic.** Couplings are relations on states
-  (`RGAlgebra.DataReif`, `CoupledRef`), not assertions, so a refinement cannot be framed or
-  split by ownership. **First target:** a coupling given by an assertion on the joint state,
-  with a frame rule for `Implements` that keeps the frame's resources beside it.
+- **Data refinement and separation logic.** Done for the simulation (`SepRG.SLCoupling`): a
+  coupling is an assertion on the joint state, pairs of the user's cells coupled through a
+  function (`cell`), and a simulation asked beside every frame (`LocalSim`) frames
+  (`LocalSim.frame`) and splits by ownership (`LocalSim.sep`); with the observable parts a pair
+  coupled by equality (`obsAgree`), the side conditions about them come from the coupling's
+  shape, and `dr_vcgen sim` takes it (the showcase's S15). What is still relational: coupled
+  refinement of the programs themselves (`CoupledRefS`), whose frame and parallel rules
+  (`keep`, `par_pieces`) split states as products. **First target:** `CoupledRefS.par` for
+  threads on separate pairs of cells, the pieces footprints rather than components, with steps
+  of shared cells under a rely's stable frames (`frameRely`).
 - **Assertions inside a data-refined block.** Blocks take their environment as a relation
   (`RGAlgebra.DataReifEnv`), and an assertion the code before it establishes, under the rely of
   the block's environment, is erased from the block (`blockE_erase_assert`): inside the block
