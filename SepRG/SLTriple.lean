@@ -12,6 +12,8 @@ stable frame (`frameRely`):
 
 Without interference every frame is kept, and the rely is the diagonal itself:
 `∀ R, Comp.RGTriple (Set.diagonal σ) Set.univ (embed (P * R)) m fun b => embed (Q b * R)`.
+With the notation below: `∀ R, ⊢ₛ[frameRely r R, g] ⦃P * R⦄ m ⦃b, Q b * R⦄`, and
+`∀ R, ⊢ₛ ⦃P * R⦄ m ⦃b, Q b * R⦄`.
 Each member is a triple, itself a refinement (`Comp.rgTriple_iff_le_spec_assert`), so there is
 no separate kind of specification: separation-logic and other specifications are the same
 objects, and combine by the laws of the algebra. Partial correctness takes `Comp.RGPTriple`, any
@@ -36,6 +38,37 @@ namespace SepRG
 
 open SepAlg Optics RGAlgebra PointedResource closedResource
 open scoped SetRel
+
+/-! ### Notation
+
+`⊢ₛ[r, g] ⦃A⦄ m ⦃b, B⦄` is one triple on assertions: from a state `A` describes, under rely `r`,
+`m` keeps to `g` and ends in one `B` describes, of its result `b`; `⊢ₛ ⦃A⦄ m ⦃b, B⦄` is the one
+without interference, and `⦃B⦄` stands for `⦃_, B⦄`. The frame is not part of the notation: a
+specification is the family over frames, written out,
+`∀ R, ⊢ₛ[frameRely r R, g] ⦃P * R⦄ m ⦃b, Q b * R⦄`, since that a program can be framed is proved
+for each specification, not a rule of the logic. The program is parsed above Aeneas's `m ⦃ … ⦄`,
+so that notation does not capture the postcondition. -/
+
+/-- `⊢ₛ[r, g] ⦃A⦄ m ⦃b, B⦄`: from a state `A` describes, under rely `r`, `m` keeps to `g` and
+ends in one `B` describes, of its result `b` (`Comp.RGTriple r g (embed A) m fun b => embed B`). -/
+scoped syntax:lead "⊢ₛ[" term ", " term "] " "⦃" term "⦄ " term:55 " ⦃" ident ", " term "⦄" : term
+
+/-- `⊢ₛ[r, g] ⦃A⦄ m ⦃B⦄`: the same, whatever the result. -/
+scoped syntax:lead "⊢ₛ[" term ", " term "] " "⦃" term "⦄ " term:55 " ⦃" term "⦄" : term
+
+/-- `⊢ₛ ⦃A⦄ m ⦃b, B⦄`: with nothing else running (the rely the diagonal, any guarantee). -/
+scoped syntax:lead "⊢ₛ " "⦃" term "⦄ " term:55 " ⦃" ident ", " term "⦄" : term
+
+/-- `⊢ₛ ⦃A⦄ m ⦃B⦄`: the same, whatever the result. -/
+scoped syntax:lead "⊢ₛ " "⦃" term "⦄ " term:55 " ⦃" term "⦄" : term
+
+macro_rules
+  | `(⊢ₛ[$r, $g] ⦃$p⦄ $m ⦃$b:ident, $q⦄) =>
+    `(RGAlgebra.Comp.RGTriple $r $g (SepAlg.PointedResource.embed $p) $m
+      fun $b => SepAlg.PointedResource.embed $q)
+  | `(⊢ₛ[$r, $g] ⦃$p⦄ $m ⦃$q⦄) => `(⊢ₛ[$r, $g] ⦃$p⦄ $m ⦃_b, $q⦄)
+  | `(⊢ₛ ⦃$p⦄ $m ⦃$b:ident, $q⦄) => `(⊢ₛ[Set.diagonal _, Set.univ] ⦃$p⦄ $m ⦃$b, $q⦄)
+  | `(⊢ₛ ⦃$p⦄ $m ⦃$q⦄) => `(⊢ₛ ⦃$p⦄ $m ⦃_b, $q⦄)
 
 variable {σ a : Type} {X Y F P : Assertion (closedResource σ)} {l : LawfulLens σ a} {v : a}
   {s : σ}
