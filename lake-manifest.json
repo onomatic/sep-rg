@@ -5,7 +5,7 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "fe3b2c080b8c15bb6f9656426a74a412c08bdbee",
+   "rev": "7cac14ef084ace3d3553ed4624a382a256d22ade",
    "name": "rg_algebra",
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
