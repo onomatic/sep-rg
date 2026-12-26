@@ -37,7 +37,10 @@ entailment closes it. Writing `P -∗ᵣ Y` for it:
 * a call of a program with a separation-logic specification: `P ∗ (∀ b, Q b -∗ᵣ Y b)`
   (`wp_call`, `wp_call_fam`). The specification is a hypothesis of the goal, first, as for a
   program known only by its specification, or a registered lemma; a hypothesis's premises
-  before its frame are asserted in its precondition as pure facts (`fTripleS_pure_imp`);
+  before its frame are asserted in its precondition as pure facts (`fTripleS_pure_imp`). Where
+  the callee's rely and guarantee fit the caller's only from some states, a store into a
+  segment the caller owns fitting where its index is in bounds say, the fit is asserted the same
+  way, for the entailment to show from what is known there (`wp_call_fam_guarded`);
 * threads with specifications in parallel: `P₁ ∗ P₂ ∗ (∀ b, Q₁ b.1 ∗ Q₂ b.2 -∗ᵣ Y b)`, with the
   rely-guarantee and footprint side conditions of `fTripleS_par_sep` (`wp_par_fam`);
 * a loop: its invariant beside the stable wand from the invariant at the end (`wp_forIn`,
@@ -218,6 +221,32 @@ theorem wp_call_fam {ι : Type} {ρ : ι → Assertion (closedResource σ) → S
       fun b => embed (Y b) := by
   rw [embed_gc.l_iSup]
   exact Comp.FTripleS.pre_iUnion fun i => wp_call (h i) (hr i) (hg i) (hs i)
+
+/-- A call whose rely and guarantee fit the caller's only from where it is made: a write
+through a pointer into a segment the caller owns, say, fits only where the pointer is in
+bounds. The fit is asserted in the precondition as pure facts, for the entailment to show
+from what is known there. For a member relying on the environment keeping its frame, and
+within some `L`, the frame is kept (`subset_frameRely`), so the fact asserted is the
+environment within `L`. -/
+theorem wp_call_fam_guarded {ι : Type} {L : ι → Set (σ × σ)} {gc : ι → Set (σ × σ)}
+    {m : Comp C β} {P : ι → Assertion (closedResource σ)} {Q : ι → β → Assertion (closedResource σ)}
+    {Y : β → Assertion (closedResource σ)} {Sc : ι → β → Bool} {S : β → Bool}
+    (h : ∀ i R, Comp.FTripleS Fm false (frameRely (L i) R) (gc i) (embed (P i * R)) m (Sc i)
+      fun b => embed (Q i b * R))
+    (hs : ∀ i b, S b = true → Sc i b = false → s = true) :
+    Comp.FTripleS Fm s r g (embed (⨆ i, ⌜r ⊆ L i⌝ * (⌜gc i ⊆ g⌝ *
+      (P i * stableWand r (Q i) Y)))) m S fun b => embed (Y b) := by
+  rw [embed_gc.l_iSup]
+  refine Comp.FTripleS.pre_iUnion fun i => ?_
+  by_cases hr : r ⊆ L i
+  · by_cases hg : gc i ⊆ g
+    · simpa only [pureA_sep_of hr, pureA_sep_of hg] using
+        wp_call (h i) (subset_frameRely hr stableFrame_stableWand) hg (hs i)
+    · refine Comp.FTripleS.of_empty.conseq (fun x hx => ?_) fun _ => subset_rfl
+      rw [pureA_sep_of hr] at hx
+      exact absurd (mem_embed_pureA_sep hx).1 hg
+  · refine Comp.FTripleS.of_empty.conseq (fun x hx => ?_) fun _ => subset_rfl
+    exact absurd (mem_embed_pureA_sep hx).1 hr
 
 /-- Threads in parallel, each by a family of specifications: for some parameters, their
 preconditions separated, and the stable wand from their postconditions separated. Each thread
@@ -529,6 +558,21 @@ def closeFacts (gs : List MVarId) : TacticM (List MVarId) :=
     if !(← isProp (← g.getType)) then return acc ++ [g]
     -- A fact about a value not yet found is left: unifying it could find a wrong one.
     if (← instantiateMVars (← g.getType)).hasExprMVar then return acc ++ [g]
+    -- A call's rely or guarantee fitting the caller's, from what is known here.
+    let t := (← instantiateMVars (← g.getType)).consumeMData
+    if (t.isAppOfArity ``HasSubset.Subset 4 || t.isAppOfArity ``LE.le 4) &&
+        (t.getArg! 0).isAppOf ``Set then
+      let saved ← saveState
+      let gs ← runTac g (← `(tactic| try change _ ⊆ _))
+      let gs ← if t.appArg!.consumeMData.isAppOfArity ``SepRG.frameRely 3 then
+          gs.foldlM (fun acc g => return acc ++ (← runTac g (← `(tactic|
+            refine SepRG.subset_frameRely ?_ SepRG.stableFrame_stableWand)))) []
+        else pure gs
+      let gs ← gs.foldlM (fun acc g => do
+        return acc ++ (← runTac g (← `(tactic| first | (sl_rely; done) | (rg_side; done) | skip))))
+        []
+      if gs.isEmpty then return acc
+      saved.restore
     let tac ← `(tactic| first | rfl | (simp; done) | omega | contradiction | skip)
     let gs ← runTac g tac
     let gs ← gs.foldlM (fun acc g => do
@@ -1170,7 +1214,22 @@ partial def wpGoal (invs : IO.Ref (List Term)) (fuel : Nat) (g : MVarId) :
     let saved ← saveState
     try
       let h ← famArg f
-      return ← sub (← runTac g (← `(tactic| refine SepRG.wp_call_fam (s := $fl) $h ?_ ?_ ?_)))
+      let gs ← runTac g (← `(tactic| refine SepRG.wp_call_fam (s := $fl) $h ?_ ?_ ?_))
+      let [hr, hg, hs] := gs | return ← sub gs
+      -- The rely and guarantee fit from every state; otherwise, from where the call is made,
+      -- for a member relying on the environment keeping its frame.
+      let fit ← sub [hr, hg]
+      if fit.isEmpty then return ← sub [hs]
+      let unguarded ← saveState
+      saved.restore
+      let guarded? ← (do pure (some (← runTac g (← `(tactic|
+          refine SepRG.wp_call_fam_guarded (s := $fl) $(← famArg f) ?_)))))
+        <|> pure none
+      match guarded? with
+      | some gs => return ← sub gs
+      | none =>
+        unguarded.restore
+        return fit ++ (← sub [hs])
     catch _ => saved.restore
   -- Unfold: the models of the classes at programs, or a definition.
   let gs ← runTac g (← `(tactic| try simp only [rg_unfold, bind_assoc, pure_bind]))

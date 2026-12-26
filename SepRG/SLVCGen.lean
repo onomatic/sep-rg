@@ -68,6 +68,12 @@ macro "sl_moves1" : tactic => `(tactic| first
 the caller's. Libraries extend it with `macro_rules`. -/
 syntax "sl_rely" : tactic
 
+/-- Close `Local r A` for an assertion `A` a library defines, the environment fixing what it
+describes. Libraries extend it with `macro_rules`. -/
+syntax "sl_local_atom" : tactic
+
+macro_rules | `(tactic| sl_local_atom) => `(tactic| fail)
+
 /-- Close `Local r A` for `A` made of points-to on cells, or foci of setters, the environment
 fixes, and pure facts. -/
 macro "sl_local" : tactic => `(tactic| repeat (first
@@ -76,7 +82,8 @@ macro "sl_local" : tactic => `(tactic| repeat (first
   | apply SepRG.local_sep
   | (apply SepRG.local_pt; sl_fixes)
   | (apply SepRG.local_pt_setter; sl_rely)
-  | (apply SepRG.local_rest; sl_fixes)))
+  | (apply SepRG.local_rest; sl_fixes)
+  | sl_local_atom))
 
 macro_rules
   | `(tactic| sl_rely) => `(tactic| first
@@ -88,8 +95,11 @@ macro_rules
       | exact Set.Subset.trans ‹(_ : Set _) ⊆ _›
           (Set.inter_subset_left.trans Set.inter_subset_right)
       | exact Set.Subset.trans ‹(_ : Set _) ⊆ _› (RGAlgebra.diagonal_subset _)
-      | exact Set.subset_union_right.trans (SepRG.cell_moves_fixes ‹_›)
-      | exact Set.subset_union_right.trans (SepRG.cell_moves_fixes (Ne.symm ‹_›))
+      -- A cell fixed, checked first by shape: elaborating the rule against another fails slowly.
+      | (with_reducible refine Set.subset_union_right.trans (?_ : _ ⊆ SepRG.lensFixed _)
+         first
+           | exact SepRG.cell_moves_fixes ‹_›
+           | exact SepRG.cell_moves_fixes (Ne.symm ‹_›))
       | (apply SepRG.subset_lensFixed_of; sl_fixes)
       | exact SepRG.lensMoves_subset_lensFixed (by first | exact fun _ _ _ => rfl | exact ‹_›) _
       | exact SepRG.diagonal_subset_setterFixed _
